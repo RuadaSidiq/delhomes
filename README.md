@@ -25,3 +25,12 @@ Without `ADMIN_PASSWORD`, a random password is printed once on first start. Chan
 Phone, email, address and hours (Admin, Details); the four viewing answers in `public/js/app.js`; all sample houses (Admin, Details, Remove sample houses). Addresses and prices are invented. Sample photos come from Unsplash and Pexels, and interiors are not from the same house as the exterior in most listings.
 
 New enquiries appear in the admin. They are not emailed.
+
+## Hosting on Netlify
+`netlify/functions/site.mjs` is a second version of `server.js` for Netlify. Change both when you change the API or page tags. Listings, enquiries, settings and uploaded photos live in Netlify Blobs, which new deploys do not erase; deleting the Netlify project does.
+
+1. In Netlify, import this GitHub repository. `netlify.toml` fills in the build settings.
+2. Add the environment variable `ADMIN_PASSWORD` before the first deploy. It works until the password is changed under Details.
+3. Once the domain is connected, set `SITE_URL` to `https://delhomes.site`.
+
+Every push to `main` publishes the site and uses part of the free plan's monthly credits, so group changes together.
