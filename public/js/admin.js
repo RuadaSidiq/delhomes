@@ -1,7 +1,8 @@
 import { state, store, hasServer, saveHome, removeHome } from './store.js';
-import { $, $$, esc, money, plural, day, localDate, slug, STATUS, CURRENCIES, href, plate, facts, toast, ask, rough, town, isSample } from './util.js';
+import { $, $$, esc, money, plural, day, localDate, slug, STATUS, CURRENCIES, href, plate, facts, toast, ask, rough, town, isSample, STAGE, sums } from './util.js';
 import { purchases, purchase, accountsForm, guide, todo } from './purchases.js';
 import { go, setGuard } from './app.js';
+import { autoTitle, autoText } from './describe.js';
 
 let main, view = { status: '', q: '', sort: 'new' };
 export function admin(name, id, el) {
@@ -40,14 +41,21 @@ function list(pane) {
     <label><span class="vh">Search listings</span><input id="a-q" type="search" placeholder="Search address or city" value="${esc(view.q)}"></label>
     <label><span class="vh">Order</span><select id="a-sort"><option value="new">Newest first</option><option value="high">Highest price</option><option value="low">Lowest price</option><option value="az">Street A to Z</option></select></label></div><div id="rows"></div>`;
   $('#a-sort').value = view.sort;
+  // Under each house that has a buyer: who, how much is paid and what is left.
+  let buys = [];
+  const bought = () => $$('#rows tr[data-id]').forEach(tr => {
+    $('.bought', tr).innerHTML = buys.filter(p => p.home === tr.dataset.id && !/request|cancelled/.test(p.stage)).map(p => { const { paid, left } = sums(p); return `<a href="${esc(href('admin-purchase:' + p.id))}"><span><b>${esc(p.name)}</b>, ${STAGE[p.stage].toLowerCase()}<br>${money(paid, p.currency)} paid, ${money(left, p.currency)} left</span></a>`; }).join('');
+  });
+  store.purchases().then(l => { buys = l; if (pane.isConnected && $('#rows')) bought(); }).catch(() => {});
   const draw = () => {
     const q = view.q.toLowerCase().trim(), l = all.filter(h => (!view.status || h.status === view.status) && (!q || `${h.number} ${h.street} ${h.area} ${h.city} ${h.region} ${h.country}`.toLowerCase().includes(q)))
       .sort({ new: (a, b) => a.listed < b.listed ? 1 : -1, high: (a, b) => rough(b.price, b.currency) - rough(a.price, a.currency), low: (a, b) => rough(a.price, a.currency) - rough(b.price, b.currency), az: (a, b) => a.street.localeCompare(b.street) }[view.sort]);
     $('#rows').innerHTML = l.length ? `<table class="rows"><thead><tr><th>House</th><th>Price</th><th>Status</th><th>Photos</th><th>Listed</th><th><span class="vh">Actions</span></th></tr></thead><tbody>${l.map(h => `<tr data-id="${esc(h.id)}">
-      <td><a href="${esc(href('admin-edit:' + h.id))}">${h.photos[0] ? `<img src="${esc(h.photos[0].sm)}" alt="" loading="lazy" width="88" height="60">` : '<span class="nophoto"></span>'}<span><b>${esc(h.number)} ${esc(h.street)}${isSample(h) ? ' <em class="smp">Add your photos</em>' : ''}</b><i>${esc(town(h))}${facts(h) ? ', ' + facts(h) : ''}</i></span></a></td>
+      <td><a href="${esc(href('admin-edit:' + h.id))}">${h.photos[0] ? `<img src="${esc(h.photos[0].sm)}" alt="" loading="lazy" width="88" height="60">` : '<span class="nophoto"></span>'}<span><b>${esc(h.number)} ${esc(h.street)}${isSample(h) ? ' <em class="smp">Add your photos</em>' : ''}</b><i>${esc(town(h))}${facts(h) ? ', ' + facts(h) : ''}</i></span></a><div class="bought"></div></td>
       <td data-l="Price">${money(h.price, h.currency)}</td><td data-l="Status"><select class="st ${h.status}" aria-label="Status of ${esc(h.number)} ${esc(h.street)}">${Object.entries(STATUS).map(([k, t]) => `<option value="${k}"${k === h.status ? ' selected' : ''}>${t}</option>`).join('')}</select></td>
       <td data-l="Photos">${h.photos.length}</td><td data-l="Listed">${day(h.listed, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
       <td class="do"><a href="${esc(href('admin-edit:' + h.id))}">Edit</a><button type="button" data-do="copy">Duplicate</button><button type="button" data-do="del">Delete</button></td></tr>`).join('')}</tbody></table>` : `<p class="none">${all.length ? 'No listings match.' : 'No listings yet. Add your first house to put it on the website.'}</p>`;
+    bought();
   };
   draw();
   $$('.tabs button').forEach(b => b.onclick = () => { view.status = b.dataset.s; $$('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
@@ -82,7 +90,8 @@ function editor(pane, home, id) {
     <fieldset class="photos"><legend>Photos</legend><p>The first photo is the cover. Drag to change the order.</p><ul id="ph"></ul>
       <label class="drop" id="drop"><input id="h-files" type="file" accept="image/*" multiple><b>Choose photos</b> or drop them here<small id="prog" role="status">JPEG, PNG or WebP, any size. They are resized for the web as they upload.</small></label></fieldset>
     <fieldset><legend>Address</legend>${inp('number', 'House number', { c: 'w2' })}${inp('street', 'Street', { c: 'w6' })}${inp('area', 'Area', { list: 1, c: 'w4', ph: 'Neighbourhood' })}${inp('city', 'City or town', { list: 1, c: 'w4' })}${inp('region', 'State or region', { list: 1, c: 'w4', ph: 'Texas, Bavaria' })}${inp('country', 'Country', { list: 1, c: 'w4', ph: 'United States' })}</fieldset>
-    <fieldset><legend>Description</legend>${inp('headline', 'Headline', { ph: 'One line on what makes it different', c: 'w12' })}<label class="w12">About the house<textarea id="h-text" name="text" rows="7" placeholder="How the rooms connect, the light, what has been renewed and when, what is nearby">${esc(h.text)}</textarea></label><label class="w12">Features, one per line<textarea id="h-features" name="features" rows="5" placeholder="New roof 2024&#10;South-facing garden&#10;Ten minutes on foot to the station">${esc(h.features.join('\n'))}</textarea></label></fieldset>
+    <fieldset><legend>Description</legend>${inp('headline', 'Headline', { ph: 'One line on what makes it different', c: 'w12' })}<label class="w12">About the house<textarea id="h-text" name="text" rows="7" placeholder="How the rooms connect, the light, what has been renewed and when, what is nearby">${esc(h.text)}</textarea></label><div class="w12 auto"><button type="button" class="btn quiet" id="auto">Write it for me</button><p class="hint">Uses the address, facts and features on this page. You can change the words afterwards.</p></div><label class="w12">Features, one per line<textarea id="h-features" name="features" rows="5" placeholder="New roof 2024&#10;South-facing garden&#10;Ten minutes on foot to the station">${esc(h.features.join('\n'))}</textarea></label></fieldset>
+    <fieldset><legend>Owner of the house</legend><p class="hint">Shown on the house page, so buyers know who they are speaking to. Leave the phone or email empty to use the ones in Details.</p>${[['name', 'Owner’s name', 'text', 'Full name', 'w6'], ['role', 'Role', 'text', 'Owner', 'w6'], ['phone', 'Phone', 'tel', state.settings.phone, 'w6'], ['email', 'Email', 'email', state.settings.email, 'w6']].map(([k, t, ty, ph, c]) => `<label class="${c}">${t}<input id="o-${k}" name="o-${k}" type="${ty}" value="${esc(h.owner?.[k] || '')}" placeholder="${esc(ph)}"${k === 'name' ? ' list="l-owner"' : ''}></label>`).join('')}<datalist id="l-owner">${[...new Set(state.homes.map(x => x.owner?.name))].filter(Boolean).sort().map(v => `<option value="${esc(v)}">`).join('')}</datalist><label class="w12">A few words from the owner<textarea id="o-note" name="o-note" rows="3" placeholder="When to call, and what you can help with">${esc(h.owner?.note || '')}</textarea></label></fieldset>
     <fieldset><legend>Facts</legend>${inp('style', 'Type of house', { list: 1, c: 'w4' })}${inp('beds', 'Bedrooms', { t: 'number', c: 'w4' })}${inp('baths', 'Bathrooms', { t: 'number', step: .5, c: 'w4' })}${inp('sqft', 'Inside, floor area', { t: 'number', c: 'w4' })}<label class="w4">Measured in<select id="h-unit" name="unit">${['sq ft', 'm²'].map(u => `<option${u === (h.unit || state.settings.areaUnit) ? ' selected' : ''}>${u}</option>`).join('')}</select></label>${inp('lot', 'Plot', { ph: '0.25 acre', c: 'w4' })}${inp('year', 'Year built', { t: 'number', c: 'w4' })}${inp('parking', 'Parking', { list: 1, c: 'w4' })}${inp('heating', 'Heating', { list: 1, c: 'w4' })}${inp('tax', 'Property tax a year', { t: 'number', c: 'w4' })}</fieldset>
   </div><aside><fieldset><legend>Publishing</legend>${inp('price', 'Price', { t: 'number', c: 'w6' })}<label class="w6">Currency<select id="h-currency" name="currency">${[...new Set([h.currency || state.settings.currency, ...CURRENCIES])].map(c => `<option>${esc(c)}</option>`).join('')}</select></label><div class="w12 radios" role="radiogroup" aria-label="Status">${[['draft', 'Draft', 'Only you can see it'], ['sale', 'For sale', 'On the website'], ['offer', 'Under offer', 'On the website, marked'], ['sold', 'Sold', 'Moved to the Sold page']].map(([k, t, d]) => `<label><input type="radio" id="h-st-${k}" name="status" value="${k}"${h.status === k ? ' checked' : ''}><span>${t}<small>${d}</small></span></label>`).join('')}</div>${inp('listed', 'Date listed', { t: 'date', c: 'w12' })}
     <p class="err" role="alert"></p><button class="btn" type="submit">${isNew ? 'Save listing' : 'Save changes'}</button>${isNew ? '' : `<a class="see" href="${esc(href('home:' + h.id))}">View on the website</a>`}</fieldset></aside></div></form>`;
@@ -120,10 +129,20 @@ function editor(pane, home, id) {
   form.addEventListener('dragleave', e => { if (!form.contains(e.relatedTarget)) drop.classList.remove('over'); });
   form.addEventListener('drop', e => { if (from !== null) return; e.preventDefault(); drop.classList.remove('over'); add(e.dataTransfer.files); });
   form.addEventListener('input', e => { if (e.target.id !== 'h-files') touch(); });
+  // Choosing an owner who already has a house fills in the rest of their details.
+  $('#o-name').addEventListener('change', e => { const o = state.homes.find(x => x.id !== h.id && x.owner?.name === e.target.value.trim())?.owner; if (o) for (const k of ['role', 'phone', 'email', 'note']) if (!$('#o-' + k).value) $('#o-' + k).value = o[k] || ''; });
+  $('#auto').onclick = async () => {
+    const f = Object.fromEntries(new FormData(form)), x = { ...f, beds: +f.beds || 0, baths: +f.baths || 0, sqft: +f.sqft || 0, features: f.features.split('\n').map(s => s.trim()).filter(Boolean) };
+    if (!f.city.trim() && !f.area.trim()) return toast('Add the city first, so the description can say where the house is.', true);
+    if (f.text.trim() && !await ask('Replace the description?', 'The words you have now will be replaced. Nothing changes on the website until you save.', 'Replace', 'Keep mine')) return;
+    if (!f.headline.trim()) $('#h-headline').value = autoTitle(x);
+    $('#h-text').value = autoText(x, state.settings.areaUnit); touch(); toast('Written. Read it through, then save.');
+  };
   form.addEventListener('submit', async e => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(form)), err = $('.err', form), btn = $('button[type=submit]', form);
     const out = { ...h }; for (const k of ['number', 'street', 'area', 'city', 'region', 'country', 'currency', 'unit', 'style', 'lot', 'parking', 'heating', 'listed', 'headline', 'text', 'status']) out[k] = (f[k] || '').trim();
     for (const k of ['price', 'beds', 'baths', 'sqft', 'year', 'tax']) out[k] = Math.max(0, +f[k] || 0);
+    out.owner = Object.fromEntries(['name', 'role', 'phone', 'email', 'note'].map(k => [k, (f['o-' + k] || '').trim()])); if (out.owner.name) out.owner.role ||= 'Owner';
     out.features = f.features.split('\n').map(s => s.trim()).filter(Boolean); out.listed ||= localDate(); if (isNew) out.id = slug(`${out.number} ${out.street}`);
     const stop = (m, el) => { err.textContent = m; el?.focus(); }; err.textContent = '';
     if (busy) return stop('Photos are still uploading. Give them a moment.');

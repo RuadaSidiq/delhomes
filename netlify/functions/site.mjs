@@ -2,6 +2,7 @@
 // which is shared by all deploys, so a new deploy never erases it.
 import { getStore } from '@netlify/blobs';
 import crypto from 'node:crypto';
+import { autoTitle } from '../../public/js/describe.js';
 import { cleanHome, cleanSettings, defaults, isSample } from '../../lib/validate.js';
 import { addNotice, buyerView, cleanAccounts, cleanPurchase, requestPurchase } from '../../lib/purchases.js';
 import { sampleAccounts, samplePurchases } from '../../lib/samples.js';
@@ -223,7 +224,7 @@ async function page(req, url) {
   const home = list.find(h => path === '/homes/' + h.id || path === '/buy/' + h.id), isAdm = /^\/admin(\/|$)/.test(path), mine = /^\/purchase\/[\w-]+$/.test(path);
   const found = home || isAdm || mine || Object.hasOwn(pages, path), hide = isAdm || mine || !found || path.startsWith('/buy/') || (home && isSample(home));
   const title = home ? `${home.number} ${home.street}, ${home.city || home.area}` : isAdm ? 'Admin' : mine ? 'Your purchase' : found ? pages[path] : 'Page not found';
-  const desc = home ? `${home.headline}. ${home.beds} bedrooms, ${home.baths} bathrooms.` : s.intro;
+  const desc = home ? `${home.headline || autoTitle(home)}. ${home.beds} bedrooms, ${home.baths} bathrooms.` : s.intro;
   const image = `${origin}/${(home || list.find(h => h.id === s.hero) || list[0])?.photos[0]?.src || 'brand/mark.svg'}`;
   const full = title ? `${title} | ${s.name}` : `${s.name}, houses for sale`;
   const head = `<base href="/"><title>${esc(full)}</title>

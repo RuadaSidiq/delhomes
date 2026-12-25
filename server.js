@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { autoTitle } from './public/js/describe.js';
 import { cleanHome, cleanSettings, defaults, isSample } from './lib/validate.js';
 import { addNotice, buyerView, cleanAccounts, cleanPurchase, requestPurchase } from './lib/purchases.js';
 import { sampleAccounts, samplePurchases } from './lib/samples.js';
@@ -193,7 +194,7 @@ app.get('/{*path}', (req, res) => {
   const home = homes.find(h => url === '/homes/' + h.id || url === '/buy/' + h.id), isAdm = /^\/admin(\/|$)/.test(url), mine = /^\/purchase\/[\w-]+$/.test(url);
   const found = home || isAdm || mine || Object.hasOwn(pages, url), hide = isAdm || mine || !found || url.startsWith('/buy/') || (home && isSample(home));
   const title = home ? `${home.number} ${home.street}, ${home.city || home.area}` : isAdm ? 'Admin' : mine ? 'Your purchase' : found ? pages[url] : 'Page not found';
-  const desc = home ? `${home.headline}. ${home.beds} bedrooms, ${home.baths} bathrooms.` : s.intro;
+  const desc = home ? `${home.headline || autoTitle(home)}. ${home.beds} bedrooms, ${home.baths} bathrooms.` : s.intro;
   const image = `${origin(req)}/${(home || homes.find(h => h.id === s.hero) || homes[0])?.photos[0]?.src || 'brand/mark.svg'}`;
   const full = title ? `${title} | ${s.name}` : `${s.name}, houses for sale`;
   const head = `<base href="/"><title>${esc(full)}</title>

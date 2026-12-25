@@ -68,6 +68,11 @@ export function buy(main, h) {
 export const copy = async (t, what = 'Link') => { try { await navigator.clipboard.writeText(t); toast(`${what} copied`); } catch { toast('Copying is blocked here. Select the text and copy it.', true); } };
 
 export const bar = p => { const { paid, pct } = sums(p); return `<div class="meter" role="img" aria-label="${pct}% paid"><span style="width:${pct}%"></span></div>`; };
+// The whole account of one purchase in one place: price, paid, balance and when the last payment came.
+export const account = p => {
+  const { paid, left } = sums(p), last = p.payments.map(x => x.date).filter(Boolean).sort().at(-1), row = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
+  return `<dl class="spec">${row('House', esc(p.title))}${row('Buyer', esc(p.name))}${row('Price agreed', money(p.price, p.currency))}${row('Amount paid', money(paid, p.currency))}${row('Balance left', money(left, p.currency))}${row('Payments made', String(p.payments.length))}${row(left > 0 ? 'Last payment' : 'Paid in full on', last && day(last))}${row('Payment reference', esc(p.ref || ''))}</dl>`;
+};
 export const paidTable = p => p.payments.length ? `<ul class="paid">${[...p.payments].sort((a, b) => a.date < b.date ? 1 : -1).map(x => `<li><span>${day(x.date) || 'No date'}<i>${esc([x.ref, x.method].filter(Boolean).join(', '))}</i></span><b>${money(x.amount, p.currency)}</b></li>`).join('')}</ul>` : '<p class="hint">No payments recorded yet.</p>';
 
 export async function mine(main, token) {
@@ -90,9 +95,9 @@ function show(main, token, p) {
     <header><p class="sub">${esc(p.name)}</p><h1>${esc(p.title)}</h1><p class="stage ${p.stage}">${STAGE[p.stage]}</p></header>
     ${p.message ? `<p class="say2">${esc(p.message)}</p>` : ''}
     <dl class="totals"><div><dt>Price</dt><dd>${money(p.price, p.currency)}</dd></div><div><dt>Paid</dt><dd>${money(paid, p.currency)}</dd></div><div><dt>Left to pay</dt><dd>${money(left, p.currency)}</dd></div></dl>${bar(p)}<p class="hint">${pct}% paid</p>
-    <div class="paycols"><section class="next"><h2>${over ? 'Purchase cancelled' : clear ? 'Everything is paid' : 'Next payment'}</h2>${over ? `<p>Please don’t send any money. Call ${phone} if you have questions.</p>` : clear ? '<p>Thank you. We will be in touch about the papers and the keys.</p>' : `${p.dueAmount || p.dueDate ? `<p class="big">${money(next, p.currency)}</p>${p.dueDate ? `<p class="due">Due ${day(p.dueDate)}</p>` : ''}` : '<p>We will agree the amount and the date with you first.</p>'}${waiting}
+    <div class="paycols"><section class="next"><h2>${over ? 'Purchase cancelled' : clear ? p.stage === 'done' ? 'Purchase complete' : 'Everything is paid' : 'Next payment'}</h2>${over ? `<p>Please don’t send any money. Call ${phone} if you have questions.</p>` : clear ? `<p>${p.stage === 'done' ? 'The house is yours. Thank you.' : 'Thank you. We will be in touch about the papers and the keys.'}</p>${account(p)}` : `${p.dueAmount || p.dueDate ? `<p class="big">${money(next, p.currency)}</p>${p.dueDate ? `<p class="due">Due ${day(p.dueDate)}</p>` : ''}` : '<p>We will agree the amount and the date with you first.</p>'}${waiting}
       ${a ? told ? `<details class="again"><summary>Show the payment steps again</summary>${how}</details>` : how : `<p class="notice"><strong>Don’t pay yet.</strong> The bank details appear here once we have agreed everything with you. Don’t pay anyone who sends you bank details another way.</p><p><a class="more" href="${href('paying')}">How paying works</a></p>`}`}</section>
-    <section class="got"><h2>Payments received</h2>${paidTable(p)}<dl class="spec"><div><dt>Payment reference</dt><dd>${esc(p.ref)}</dd></div></dl><div class="acts"><button type="button" class="btn quiet" id="print">Print statement</button>${p.home ? `<a class="more" href="${esc(href('home:' + p.home))}">See the house</a>` : ''}<a class="more" href="${href('paying')}">Payment help</a></div></section></div></section>`;
+    <section class="got"><h2>Payments received</h2>${paidTable(p)}${clear ? '' : `<dl class="spec"><div><dt>Payment reference</dt><dd>${esc(p.ref)}</dd></div></dl>`}<div class="acts"><button type="button" class="btn quiet" id="print">Print statement</button>${p.home ? `<a class="more" href="${esc(href('home:' + p.home))}">See the house</a>` : ''}<a class="more" href="${href('paying')}">Payment help</a></div></section></div></section>`;
   $('#print').onclick = () => print();
   $$('[data-copy]').forEach(b => b.onclick = () => copy(b.dataset.copy, b.dataset.what));
   const f = $('#sent');

@@ -1,5 +1,6 @@
 import { state, store, hasServer } from './store.js';
 import { $, $$, esc, money, shortMoney, count, plural, day, localDate, STATUS, href, route, deep, plate, img, facts, toast, saved, rough, place, town } from './util.js';
+import { autoTitle, autoText } from './describe.js';
 import { buying, paying, buy, mine, stepList } from './buy.js';
 
 const main = $('#main');
@@ -36,7 +37,7 @@ function readQuery() { if (!hasServer) return; const q = new URLSearchParams(loc
 function writeQuery() { if (!hasServer) return; const q = new URLSearchParams(Object.entries(filter).filter(([k, v]) => v && !(k === 'sort' && v === 'new'))); history.replaceState(null, '', '/homes' + (q.size ? '?' + q : '')); }
 
 /* ---------- pieces ---------- */
-const statusTag = h => { const t = h.status !== 'sale' && STATUS[h.status]; return t && `<span class="tag${h.status === 'sold' ? ' sold' : ''}">${t}</span>`; };
+const statusTag = h => { const t = h.status !== 'sale' && STATUS[h.status]; return !t ? '' : `<span class="tag${h.status === 'sold' ? ' sold' : ''}">${t}</span>`; };
 const saveBtn = (h, label) => `<button class="save" type="button" data-save="${esc(h.id)}" aria-pressed="${saved.has(h.id)}" aria-label="Save ${esc(h.number)} ${esc(h.street)}"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M2 1.5h12v16.2l-6-4.4-6 4.4z"/></svg>${label ? `<span>${saved.has(h.id) ? 'Saved' : 'Save'}</span>` : ''}</button>`;
 const CARD = '(max-width:620px) 100vw, (max-width:1000px) 50vw, 33vw';
 const tile = (h, sizes) => `<article class="tile"><a href="${esc(href('home:' + h.id))}"><div class="pic">${img(h.photos[0], sizes)}</div>
@@ -77,7 +78,7 @@ function start() {
   <form class="sentence" id="sentence"><p>Show me <label><span class="vh">Type of house</span><select id="s-style" name="style">${f.style}</select></label> in <label><span class="vh">Country</span><select id="s-country" name="country">${f.country}</select></label> with <label><span class="vh">Bedrooms</span><select id="s-beds" name="beds">${f.beds}</select></label> bedrooms, up to <label><span class="vh">Highest price</span><select id="s-max" name="max">${f.max}</select></label>.</p><button class="btn white" type="submit">See the houses</button></form>
 
   ${feat && feat !== hero ? `<section class="feature"><a class="one" href="${esc(href('home:' + feat.id))}" tabindex="-1" aria-hidden="true">${img(feat.photos[2] || feat.photos[0], '(max-width:800px) 100vw, 60vw')}</a>
-    <div class="words">${plate(feat)}<h2>${esc(feat.headline)}</h2><p>${esc(feat.text)}</p><p class="price">${esc(feat.street)}, ${esc(town(feat))}<br>${money(feat.price, feat.currency)}</p>${link('home:' + feat.id, 'See the house', 'btn')}</div>
+    <div class="words">${plate(feat)}<h2>${esc(feat.headline || autoTitle(feat))}</h2><p>${esc((feat.text || autoText(feat, S().areaUnit)).split('\n')[0])}</p><p class="price">${esc(feat.street)}, ${esc(town(feat))}<br>${money(feat.price, feat.currency)}</p>${link('home:' + feat.id, 'See the house', 'btn')}</div>
     ${feat.photos[3] ? `<figure class="two">${img(feat.photos[3], '(max-width:800px) 60vw, 25vw')}</figure>` : ''}<figure class="three">${img(feat.photos[0], '(max-width:800px) 100vw, 40vw')}</figure></section>` : ''}
 
   <section class="areas wrap"><h2>By country</h2><ul>${lands.map(([c, , cities]) => `<li><a href="${href('homes')}" data-country="${esc(c)}"><b>${esc(c)}</b><span>${esc(cities.slice(0, 6).join(', '))}${cities.length > 6 ? ' and more' : ''}</span></a></li>`).join('')}</ul></section>
@@ -134,6 +135,12 @@ function sold() {
 }
 
 /* ---------- one house ---------- */
+function ownerCard(h) {
+  const o = h.owner; if (!o?.name) return '';
+  const phone = o.phone || S().phone, email = o.email || S().email, first = o.name.split(' ')[0];
+  return `<section class="owner"><h2>${h.status === 'sold' ? 'Sold by' : 'Speak to the owner'}</h2><p class="nm"><b>${esc(o.name)}</b>${o.role ? `<span>${esc(o.role)}</span>` : ''}</p>${o.note ? `<p>${esc(o.note)}</p>` : ''}
+    ${h.status === 'sold' ? '' : `<p class="go"><a class="btn" href="tel:${esc(phone.replace(/[^\d+]/g, ''))}">Call ${esc(first)}</a><a class="btn quiet" href="mailto:${esc(email)}?subject=${encodeURIComponent(`${h.number} ${h.street}`)}">Email ${esc(first)}</a></p><p class="hint">${esc(phone)}<br>${esc(email)}</p>`}</section>`;
+}
 function home(id) {
   const h = find(id); if (!h) return missing();
   const open = h.status === 'sale' || h.status === 'offer';
@@ -144,9 +151,9 @@ function home(id) {
   <div class="film" tabindex="0" aria-label="Photos of the house">${h.photos.map((p, i) => `<button type="button" data-i="${i}" aria-label="Enlarge: ${esc(p.alt || 'photo ' + (i + 1))}">${img(p, '(max-width:800px) 100vw, 75vw', i ? '' : 'fetchpriority="high"')}</button>`).join('')}</div>
   <div class="filmbar wrap"><p id="shotname">${esc(h.photos[0]?.alt || '')}</p><span id="shotno">1 of ${h.photos.length}</span><div class="arrows"><button type="button" data-by="-1" aria-label="Previous photo">${arrow(1)}</button><button type="button" data-by="1" aria-label="Next photo">${arrow()}</button></div></div>
   <header class="wrap title">${plate(h)}<div><h1>${esc(h.street)}</h1><p>${esc(place(h))}</p></div><div class="ask-price"><strong>${cash(h.price)}</strong><p>${STATUS[h.status]}</p>${open ? `<p class="go">${h.status === 'sale' ? link('buy:' + h.id, 'Purchase this house', 'btn') : ''}<button type="button" class="btn quiet" id="toview">${h.status === 'sale' ? 'Ask for a viewing' : 'Register your interest'}</button></p>` : ''}</div></header>
-  <div class="wrap body"><div class="story"><h2>${esc(h.headline)}</h2>${h.text.split(/\n+/).map(t => `<p>${esc(t)}</p>`).join('')}
+  <div class="wrap body"><div class="story"><h2>${esc(h.headline || autoTitle(h))}</h2>${(h.text || autoText(h, S().areaUnit)).split(/\n+/).map(t => `<p>${esc(t)}</p>`).join('')}
     ${h.features.length ? `<ul class="feat">${h.features.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
-    <div class="tools">${saveBtn(h, true)}<button type="button" class="textbtn" id="copy">Copy link</button></div></div>
+    <div class="tools">${saveBtn(h, true)}<button type="button" class="textbtn" id="copy">Copy link</button></div>${ownerCard(h)}</div>
     <dl class="spec">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>
   ${open ? `<div class="act"><section class="view-form" id="viewing"><h2>${h.status === 'offer' ? 'Register your interest' : 'Ask for a viewing'}</h2>${enquiry(h)}</section>
   <section class="cost"><h2>What it might cost a month</h2><form id="calc"><label>Deposit <output id="o-dep"></output><input id="c-dep" type="range" min="0" max="60" step="5" value="20"></label><label>Interest rate <output id="o-rate"></output><input id="c-rate" type="range" min="1" max="12" step="0.1" value="6.5"></label><label>Length of loan <output id="o-yrs"></output><input id="c-yrs" type="range" min="10" max="35" step="5" value="30"></label></form><p class="sum"><strong id="o-sum"></strong> a month</p><p class="note" id="o-note"></p></section></div>` : ''}

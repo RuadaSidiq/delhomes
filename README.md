@@ -47,3 +47,7 @@ Every push to `main` publishes the site and uses part of the free plan's monthly
 - A house whose photos all come from `public/photos` counts as a starting house: it is kept out of search engines and purchase requests stay closed until the owner adds a photo.
 - Sample house locations are in `scripts/places.mjs`. Example purchases are in `lib/samples.js`.
 - The API lives twice, in `server.js` and `netlify/functions/site.mjs`. Change both.
+
+## Owners and descriptions
+
+Each house can show its owner (name, role, phone, email, a few words). Set these on the house page in the admin. An empty phone or email falls back to the business details. **Write it for me** fills the headline and description from the facts (`public/js/describe.js`), and the website does the same when either is left empty.
