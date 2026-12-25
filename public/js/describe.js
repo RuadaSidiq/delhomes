@@ -1,4 +1,4 @@
-// Writes a title and a description from the facts of a house, for when the owner hasn't written one.
+// Writes a title and a description from the facts of a house, for when nobody has written one.
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const word = n => WORDS[n] ?? String(n);
 const many = (n, one) => `${word(n)} ${one}${n === 1 ? '' : 's'}`;

@@ -2,7 +2,7 @@
 import { H, alt } from './seed-source.mjs';
 import { relocate, slug as placeSlug } from './places.mjs';
 import { MORE } from './more-homes.mjs';
-import { owner, TEXT } from './owners.mjs';
+import { TEXT } from './texts.mjs';
 import { autoFacts, autoPlace } from '../public/js/describe.js';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -27,6 +27,6 @@ for (const p of need) for (const [w, s] of [[1600, ''], [760, '-s']]) {
   if (!fs.existsSync(out)) execFileSync('curl', ['-sf', '--retry', '3', '-m', '60', '-o', out, url(idx[p], w)]);
 }
 // Every description ends with the size of the house and where it is.
-const finish = h => ({ ...h, text: [TEXT[h.id] || h.text, autoFacts(h), autoPlace(h)].join('\n'), owner: owner(h.id) });
+const finish = h => ({ ...h, text: [TEXT[h.id] || h.text, autoFacts(h), autoPlace(h)].join('\n') });
 fs.writeFileSync(dir + 'public/data/homes.json', '[\n' + [...homes.map(relocate), ...more].map(finish).map(h => JSON.stringify(h)).join(',\n') + '\n]\n');
 console.log(homes.length + more.length, 'homes', need.size, 'photos', [...homes, ...more].flatMap(h => h.photos).filter(p => !p.alt).length, 'missing alt');

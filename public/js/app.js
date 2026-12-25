@@ -1,17 +1,18 @@
 import { state, store, hasServer } from './store.js';
-import { $, $$, esc, money, shortMoney, count, plural, day, localDate, STATUS, href, route, deep, plate, img, facts, toast, saved, rough, place, town } from './util.js';
+import { $, $$, esc, money, shortMoney, count, plural, day, localDate, STATUS, STAGE, href, route, deep, plate, img, facts, toast, saved, rough, place, town } from './util.js';
 import { autoTitle, autoText } from './describe.js';
 import { buying, paying, buy, mine, stepList } from './buy.js';
 
 const main = $('#main');
 const S = () => state.settings;
 const live = () => state.homes.filter(h => h.status === 'sale' || h.status === 'offer').sort((a, b) => a.listed < b.listed ? 1 : -1);
+const soldOnes = () => state.homes.filter(h => h.status === 'sold').sort((a, b) => a.listed < b.listed ? 1 : -1);
 const find = id => state.homes.find(h => h.id === id);
 const uniq = k => [...new Set(live().map(h => h[k]))].filter(Boolean).sort();
 const link = (r, inner, cls = '') => `<a href="${esc(href(r))}"${cls && ` class="${cls}"`}>${inner}</a>`;
 
 const FAQ = `<details open><summary>How do I ask for a viewing?</summary><p>Open the house you like, choose a day and a time of day, and send the form. You will hear back by phone or email to settle the exact time.</p></details>
-    <details><summary>Who will I be dealing with?</summary><p>The same person from first call to keys. Every house on this site is posted and looked after by one person, who also handles your payments and paperwork.</p></details>
+    <details><summary>Who will I be dealing with?</summary><p>Us, the agents, from the first viewing to the keys. We have already agreed everything with the seller, so you never need to contact them.</p></details>
     <details><summary>What does “under offer” mean?</summary><p>The seller has accepted an offer but nothing is signed yet. You can still view the house and leave your details in case the sale falls through.</p></details>
     <details><summary>Should I bring anything?</summary><p>A tape measure, your questions and anyone who will be living there. If you are borrowing, a letter from your lender helps when you are ready to make an offer.</p></details>`;
 
@@ -21,9 +22,11 @@ let filter = blank();
 const CAPS = [500000, 750000, 1000000, 1500000, 2000000, 3000000];
 const worth = h => rough(h.price, h.currency), metres = h => (h.unit || S().areaUnit) === 'm²' ? h.sqft : h.sqft * .0929;
 const match = f => {
-  const l = live().filter(h => (!f.style || h.style === f.style) && (!f.country || h.country === f.country) && (!f.city || h.city === f.city) && (!f.beds || h.beds >= +f.beds) && (!f.max || rough(h.price, h.currency) <= rough(+f.max))
+  // Sold houses stay in the list, after the ones that can still be bought.
+  const l = [...live(), ...soldOnes()].filter(h => (!f.style || h.style === f.style) && (!f.country || h.country === f.country) && (!f.city || h.city === f.city) && (!f.beds || h.beds >= +f.beds) && (!f.max || rough(h.price, h.currency) <= rough(+f.max))
     && (!f.q || `${h.number} ${h.street} ${place(h)} ${h.style} ${h.headline} ${h.features.join(' ')}`.toLowerCase().includes(f.q.toLowerCase().trim())));
-  return f.sort === 'low' ? l.sort((a, b) => worth(a) - worth(b)) : f.sort === 'high' ? l.sort((a, b) => worth(b) - worth(a)) : f.sort === 'size' ? l.sort((a, b) => metres(b) - metres(a)) : l;
+  const sort = f.sort === 'low' ? l.sort((a, b) => worth(a) - worth(b)) : f.sort === 'high' ? l.sort((a, b) => worth(b) - worth(a)) : f.sort === 'size' ? l.sort((a, b) => metres(b) - metres(a)) : l;
+  return [...sort.filter(h => h.status !== 'sold'), ...sort.filter(h => h.status === 'sold')];
 };
 const opts = (list, sel) => list.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(sel) ? ' selected' : ''}>${esc(t)}</option>`).join('');
 const fields = f => ({
@@ -37,7 +40,8 @@ function readQuery() { if (!hasServer) return; const q = new URLSearchParams(loc
 function writeQuery() { if (!hasServer) return; const q = new URLSearchParams(Object.entries(filter).filter(([k, v]) => v && !(k === 'sort' && v === 'new'))); history.replaceState(null, '', '/homes' + (q.size ? '?' + q : '')); }
 
 /* ---------- pieces ---------- */
-const statusTag = h => { const t = h.status !== 'sale' && STATUS[h.status]; return !t ? '' : `<span class="tag${h.status === 'sold' ? ' sold' : ''}">${t}</span>`; };
+const soldBy = () => `Sold by ${esc(S().name)}`;
+const statusTag = h => { const t = h.status !== 'sale' && STATUS[h.status]; return !t ? '' : `<span class="tag${h.status === 'sold' ? ' sold' : ''}">${h.status === 'sold' ? soldBy() : t}</span>`; };
 const saveBtn = (h, label) => `<button class="save" type="button" data-save="${esc(h.id)}" aria-pressed="${saved.has(h.id)}" aria-label="Save ${esc(h.number)} ${esc(h.street)}"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M2 1.5h12v16.2l-6-4.4-6 4.4z"/></svg>${label ? `<span>${saved.has(h.id) ? 'Saved' : 'Save'}</span>` : ''}</button>`;
 const CARD = '(max-width:620px) 100vw, (max-width:1000px) 50vw, 33vw';
 const tile = (h, sizes) => `<article class="tile"><a href="${esc(href('home:' + h.id))}"><div class="pic">${img(h.photos[0], sizes)}</div>
@@ -58,7 +62,7 @@ function chrome(r) {
     <address>${esc(s.address)}<br>${esc(s.hours)}</address>
     <p><a href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a><br><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></p>
     <ul>${uniq('country').map(a => `<li><a href="${href('homes')}" data-country="${esc(a)}">${esc(a)}</a></li>`).join('')}</ul>
-    <small>© ${new Date().getFullYear()} ${esc(s.name)}. Details are given in good faith and should be checked before you commit to buy. <a href="${href('admin')}">Owner sign in</a></small></footer>`;
+    <small>© ${new Date().getFullYear()} ${esc(s.name)}. Details are given in good faith and should be checked before you commit to buy. <a href="${href('admin')}">Agent sign in</a></small></footer>`;
 }
 
 /* ---------- front page ---------- */
@@ -130,16 +134,18 @@ function savedPage() {
 }
 
 function sold() {
-  const l = state.homes.filter(h => h.status === 'sold').sort((a, b) => a.listed < b.listed ? 1 : -1);
-  main.innerHTML = `<section class="wrap soldlist"><h1>Sold</h1><p class="sub">Past houses stay here as a record of what sold and the last asking price.</p>${l.length ? `<ul>${l.map(h => `<li><a href="${esc(href('home:' + h.id))}"><div class="pic">${img(h.photos[0], '(max-width:800px) 40vw, 24vw')}</div>${plate(h)}<div class="a"><h2>${esc(h.street)}</h2><p>${esc(town(h))}</p><p>${facts(h)}</p></div><p class="h">${esc(h.headline)}</p><p class="p">${money(h.price, h.currency)}<br><span>Listed ${day(h.listed, { month: 'long', year: 'numeric' })}</span></p></a></li>`).join('')}</ul>` : '<p>No sales recorded yet.</p>'}</section>`;
+  const l = soldOnes();
+  main.innerHTML = `<section class="wrap soldlist"><h1>Sold</h1><p class="sub">Past houses stay here as a record of what sold and the last asking price.</p>${l.length ? `<ul>${l.map(h => `<li><a href="${esc(href('home:' + h.id))}"><div class="pic">${img(h.photos[0], '(max-width:800px) 40vw, 24vw')}</div>${plate(h)}<div class="a"><h2>${esc(h.street)}</h2><p>${esc(town(h))}</p><p>${facts(h)}</p><p class="soldby">${soldBy()}</p></div><p class="h">${esc(h.headline)}</p><p class="p">${money(h.price, h.currency)}<br><span>Listed ${day(h.listed, { month: 'long', year: 'numeric' })}</span></p></a></li>`).join('')}</ul>` : '<p>No sales recorded yet.</p>'}</section>`;
 }
 
 /* ---------- one house ---------- */
-function ownerCard(h) {
-  const o = h.owner; if (!o?.name) return '';
-  const phone = o.phone || S().phone, email = o.email || S().email, first = o.name.split(' ')[0];
-  return `<section class="owner"><h2>${h.status === 'sold' ? 'Sold by' : 'Speak to the owner'}</h2><p class="nm"><b>${esc(o.name)}</b>${o.role ? `<span>${esc(o.role)}</span>` : ''}</p>${o.note ? `<p>${esc(o.note)}</p>` : ''}
-    ${h.status === 'sold' ? '' : `<p class="go"><a class="btn" href="tel:${esc(phone.replace(/[^\d+]/g, ''))}">Call ${esc(first)}</a><a class="btn quiet" href="mailto:${esc(email)}?subject=${encodeURIComponent(`${h.number} ${h.street}`)}">Email ${esc(first)}</a></p><p class="hint">${esc(phone)}<br>${esc(email)}</p>`}</section>`;
+// Who bought it and how much is paid. Only for a house that is sold or under offer.
+async function buyers(h) {
+  const box = $('#deal'); if (!box) return; let l = [];
+  try { l = (await store.house(h.id)).buyers; } catch { /* the page still works without it */ }
+  if (!box.isConnected || (h.status !== 'sold' && !l.length)) return;
+  box.innerHTML = `<section class="deal"><h2>${h.status === 'sold' ? soldBy() : 'Being purchased'}</h2>${l.map(p => `<dl class="spec"><div><dt>Purchased by</dt><dd>${esc(p.name)}</dd></div><div><dt>Amount paid</dt><dd>${money(p.paid, p.currency)}</dd></div>${p.paid < p.price ? `<div><dt>Left to pay</dt><dd>${money(p.price - p.paid, p.currency)}</dd></div>` : ''}<div><dt>Status</dt><dd>${STAGE[p.stage]}</dd></div></dl>
+    ${p.hidden ? `<p class="onlyyou">Only you can see this buyer. ${p.hidden === 'starting' ? 'Visitors see the buyers you add yourself.' : 'Tick “Show the buyer on the house page” in the purchase to show them.'}</p>` : ''}`).join('') || '<p>This house is no longer available. Call us to hear about others like it.</p>'}</section>`;
 }
 function home(id) {
   const h = find(id); if (!h) return missing();
@@ -150,15 +156,16 @@ function home(id) {
   main.innerHTML = `<article class="house">
   <div class="film" tabindex="0" aria-label="Photos of the house">${h.photos.map((p, i) => `<button type="button" data-i="${i}" aria-label="Enlarge: ${esc(p.alt || 'photo ' + (i + 1))}">${img(p, '(max-width:800px) 100vw, 75vw', i ? '' : 'fetchpriority="high"')}</button>`).join('')}</div>
   <div class="filmbar wrap"><p id="shotname">${esc(h.photos[0]?.alt || '')}</p><span id="shotno">1 of ${h.photos.length}</span><div class="arrows"><button type="button" data-by="-1" aria-label="Previous photo">${arrow(1)}</button><button type="button" data-by="1" aria-label="Next photo">${arrow()}</button></div></div>
-  <header class="wrap title">${plate(h)}<div><h1>${esc(h.street)}</h1><p>${esc(place(h))}</p></div><div class="ask-price"><strong>${cash(h.price)}</strong><p>${STATUS[h.status]}</p>${open ? `<p class="go">${h.status === 'sale' ? link('buy:' + h.id, 'Purchase this house', 'btn') : ''}<button type="button" class="btn quiet" id="toview">${h.status === 'sale' ? 'Ask for a viewing' : 'Register your interest'}</button></p>` : ''}</div></header>
+  <header class="wrap title">${plate(h)}<div><h1>${esc(h.street)}</h1><p>${esc(place(h))}</p></div><div class="ask-price"><strong>${cash(h.price)}</strong><p>${h.status === 'sold' ? soldBy() : STATUS[h.status]}</p>${open ? `<p class="go">${h.status === 'sale' ? link('buy:' + h.id, 'Purchase this house', 'btn') : ''}<button type="button" class="btn quiet" id="toview">${h.status === 'sale' ? 'Ask for a viewing' : 'Register your interest'}</button></p>` : ''}</div></header>
   <div class="wrap body"><div class="story"><h2>${esc(h.headline || autoTitle(h))}</h2>${(h.text || autoText(h, S().areaUnit)).split(/\n+/).map(t => `<p>${esc(t)}</p>`).join('')}
     ${h.features.length ? `<ul class="feat">${h.features.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
-    <div class="tools">${saveBtn(h, true)}<button type="button" class="textbtn" id="copy">Copy link</button></div>${ownerCard(h)}</div>
+    <div class="tools">${saveBtn(h, true)}<button type="button" class="textbtn" id="copy">Copy link</button></div>${h.status === 'sold' || h.status === 'offer' ? '<div id="deal"></div>' : ''}</div>
     <dl class="spec">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>
   ${open ? `<div class="act"><section class="view-form" id="viewing"><h2>${h.status === 'offer' ? 'Register your interest' : 'Ask for a viewing'}</h2>${enquiry(h)}</section>
   <section class="cost"><h2>What it might cost a month</h2><form id="calc"><label>Deposit <output id="o-dep"></output><input id="c-dep" type="range" min="0" max="60" step="5" value="20"></label><label>Interest rate <output id="o-rate"></output><input id="c-rate" type="range" min="1" max="12" step="0.1" value="6.5"></label><label>Length of loan <output id="o-yrs"></output><input id="c-yrs" type="range" min="10" max="35" step="5" value="30"></label></form><p class="sum"><strong id="o-sum"></strong> a month</p><p class="note" id="o-note"></p></section></div>` : ''}
   <section class="wrap near"><h2>${near.length && near.every(x => x.country === h.country) ? `More in ${esc(h.country || h.area)}` : 'Other homes'}</h2><div class="grid trio">${near.map(x => tile(x, CARD)).join('')}</div></section>
   ${h.status === 'sale' ? `<div class="buybar"><span><b>${cash(h.price)}</b>${esc(title)}</span>${link('buy:' + h.id, 'Purchase', 'btn')}</div>` : ''}</article>`;
+  buyers(h);
   $('#toview')?.addEventListener('click', () => { $('#viewing').scrollIntoView({ behavior: 'smooth' }); $('#e-name').focus({ preventScroll: true }); });
 
   const film = $('.film'), shots = $$('.film button'); let at = 0;

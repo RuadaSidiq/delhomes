@@ -4,8 +4,8 @@ import { getStore } from '@netlify/blobs';
 import crypto from 'node:crypto';
 import { autoTitle } from '../../public/js/describe.js';
 import { cleanHome, cleanSettings, defaults, isSample } from '../../lib/validate.js';
-import { addNotice, buyerView, cleanAccounts, cleanPurchase, requestPurchase } from '../../lib/purchases.js';
-import { sampleAccounts, samplePurchases } from '../../lib/samples.js';
+import { addNotice, buyerView, cleanAccounts, cleanPurchase, houseView, requestPurchase } from '../../lib/purchases.js';
+import { payRef, sampleAccounts, samplePurchases } from '../../lib/samples.js';
 import { template, seed } from '../content.gen.mjs';
 
 export const config = { path: '/*', preferStatic: true };
@@ -84,7 +84,7 @@ async function api(req, url, ip) {
   let me; const admin = async () => { me = await session(req); if (!me) throw new Stop(401, 'Please sign in again.'); };
   const cookie = (v, age) => ({ 'Set-Cookie': `sid=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${url.protocol === 'https:' ? '; Secure' : ''}` });
   let id; try { id = decodeURIComponent(url.pathname.split('/')[3] || ''); } catch { throw new Stop(400, 'The request could not be read.'); }
-  const route = `${req.method} ${url.pathname.replace(/^\/api\/(homes|enquiries|purchases|purchase)\/[^/]+$/, '/$1/:id').replace(/^\/api\/purchase\/[^/]+\/notice$/, '/purchase/:id/notice').replace(/^\/api/, '')}`;
+  const route = `${req.method} ${url.pathname.replace(/^\/api\/(homes|house|enquiries|purchases|purchase)\/[^/]+$/, '/$1/:id').replace(/^\/api\/purchase\/[^/]+\/notice$/, '/purchase/:id/notice').replace(/^\/api/, '')}`;
   if (route.includes('/enquiries/:id') && !/^[\w-]{36}$/.test(id)) throw new Stop(404, 'Not found');
 
   switch (route) {
@@ -159,15 +159,21 @@ async function api(req, url, ip) {
     }
     case 'DELETE /enquiries/:id': await admin(); await data().delete(`enquiries/${id}`); return reply({});
 
-    // Purchases and payment accounts. Everything here is private except one buyer's own page.
+    // Purchases and payment details. Visitors get houseView() of a house and one buyer's own page.
+    case 'GET /house/:id': {
+      const s = !!await session(req), h = (await homes(s)).find(x => x.id === id);
+      if (!h) throw new Stop(404, 'That house isn’t listed.');
+      const [a, p, conf] = await Promise.all([read('accounts', sampleAccounts), read('purchases', samplePurchases), settings()]);
+      return reply(houseView(h, a, p, conf, s));
+    }
     case 'POST /purchases': {
       await limit('purchase', ip, 6, 60);
       const b = await readJson(req);
       if (b.website) return reply({}); // honeypot
-      const { purchase, error } = requestPurchase(b, (await homes(true)).find(h => h.id === b.home), (await settings()).currency);
+      const { purchase, error } = requestPurchase(b, (await homes(true)).find(h => h.id === b.home), await settings(), await read('accounts', sampleAccounts));
       if (error) throw new Stop(400, error);
       await update('purchases', samplePurchases, l => [...l, purchase]);
-      return reply({ token: purchase.token });
+      return reply({ token: purchase.token, ref: payRef(purchase.id) });
     }
     case 'GET /purchase/:id': {
       const p = (await read('purchases', samplePurchases)).find(x => x.token === id);

@@ -6,8 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { autoTitle } from './public/js/describe.js';
 import { cleanHome, cleanSettings, defaults, isSample } from './lib/validate.js';
-import { addNotice, buyerView, cleanAccounts, cleanPurchase, requestPurchase } from './lib/purchases.js';
-import { sampleAccounts, samplePurchases } from './lib/samples.js';
+import { addNotice, buyerView, cleanAccounts, cleanPurchase, houseView, requestPurchase } from './lib/purchases.js';
+import { payRef, sampleAccounts, samplePurchases } from './lib/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -143,14 +143,18 @@ api.post('/enquiries', limit('enquiry', 6, 60), json, (req, res) => {
 api.get('/enquiries', admin, (req, res) => res.json(db.prepare('SELECT * FROM enquiries ORDER BY created DESC').all().map(r => ({ ...JSON.parse(r.body), id: r.id, created: r.created, handled: !!r.handled }))));
 api.patch('/enquiries/:id', admin, json, (req, res) => { db.prepare('UPDATE enquiries SET handled = ? WHERE id = ?').run(req.body?.handled ? 1 : 0, req.params.id); res.json({}); });
 api.delete('/enquiries/:id', admin, (req, res) => { db.prepare('DELETE FROM enquiries WHERE id = ?').run(req.params.id); res.json({}); });
-// Purchases and payment accounts. Everything here is private except one buyer's own page.
+// Purchases and payment details. Visitors get houseView() of a house and one buyer's own page.
 const purchases = () => kvGet('purchases') || [], accounts = () => kvGet('accounts') || [];
+api.get('/house/:id', (req, res) => {
+  const me = isAdmin(req), h = (me ? allHomes() : publicHomes()).find(x => x.id === req.params.id);
+  h ? res.json(houseView(h, accounts(), purchases(), settings(), me)) : res.status(404).json({ error: 'That house isn’t listed.' });
+});
 api.post('/purchases', limit('purchase', 6, 60), json, (req, res) => {
   const b = req.body || {};
   if (b.website) return res.json({}); // honeypot
-  const { purchase, error } = requestPurchase(b, allHomes().find(h => h.id === b.home), settings().currency);
+  const { purchase, error } = requestPurchase(b, allHomes().find(h => h.id === b.home), settings(), accounts());
   if (error) return res.status(400).json({ error });
-  kvSet('purchases', [...purchases(), purchase]); res.json({ token: purchase.token });
+  kvSet('purchases', [...purchases(), purchase]); res.json({ token: purchase.token, ref: payRef(purchase.id) });
 });
 api.get('/purchase/:token', (req, res) => {
   const p = purchases().find(x => x.token === req.params.token);

@@ -199,9 +199,16 @@ body.admin{background:#f3f3f1}body.admin .foot{display:none}.adm>header{backgrou
 @media print{.top,.foot,.next,.acts,#toast{display:none!important}.paycols{display:block}.meter{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 .again{margin-top:20px;border-bottom:1px solid var(--line)}.again .payflow{margin-top:0}.payflow p{max-width:none}details .payflow p{padding:0;color:inherit}
 .fields label:last-child{grid-column:1/-1}
-.owner{margin-top:40px;border-top:2px solid var(--ink);padding-top:22px;max-width:62ch}.owner h2{font-size:24px;margin-bottom:12px}.owner .nm{margin-bottom:8px}.owner .nm b{font-weight:600;font-size:20px;display:block;line-height:1.3}.owner .nm span{color:var(--soft);font-size:16px}.owner .go{margin:18px 0 12px}.owner .hint{font-size:15px;line-height:1.6;margin:0;overflow-wrap:anywhere}
 .auto{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.auto .hint{margin:0;flex:1 1 240px}
-@media(max-width:800px){.owner .go .btn{flex:1}}
 .rows td:first-child .bought a{display:block;font-size:15px;line-height:1.45;margin-top:8px;padding:8px 12px;background:#eef1f9}.rows .bought a:hover{text-decoration:underline}.rows .bought b{display:inline;font-weight:600}
 .closed{background:#fff;border-top:2px solid var(--enamel);padding:22px 24px;margin-bottom:20px}.closed h2{font-size:22px;margin-bottom:12px}.closed .spec{margin:0}
 .next>p+.spec{margin-top:18px}
+
+/* choosing how to pay */
+.enq h2.full{font-size:22px;margin-top:10px}.enq .full{grid-column:1/-1}.enq .check{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:start}.check input[type=checkbox]{width:20px;height:20px;margin:3px 0 0}.check small{display:block;color:var(--soft);font-size:14px;font-weight:400;line-height:1.45;margin-top:2px}
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;border:1px solid var(--ink);border-radius:2px}.enq .ways label,.ways label{position:relative;display:block;margin:0}.ways label+label{border-left:1px solid var(--ink)}.ways input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}.ways span{display:grid;place-items:center;min-height:52px;padding:8px 12px;font-weight:600;text-align:center;line-height:1.25}.ways input:checked+span{background:var(--enamel);color:#fff}.ways input:focus-visible+span{outline:3px solid var(--enamel);outline-offset:3px}
+.to .bank{margin-top:18px}.paynote{margin-top:10px}.onlyyou{margin-top:14px;padding:10px 14px;background:#eef1f9;font-size:15px}.ref{font-size:20px;white-space:nowrap}
+.deal{margin-top:40px;max-width:62ch}.deal h2{font-size:24px;margin-bottom:12px}.soldby{font-weight:600}
+.acc h3{font-size:18px;margin-bottom:8px}.addpay{display:flex;flex-wrap:wrap;gap:10px}
+@media(max-width:560px){.ways{grid-template-columns:1fr}.ways label+label{border-left:0;border-top:1px solid var(--ink)}.ways span{place-items:center start}}
+.title h1,.mine h1{overflow-wrap:anywhere}
