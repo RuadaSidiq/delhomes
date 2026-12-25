@@ -1,6 +1,7 @@
 // Downloads the placeholder photos and writes public/data/homes.json
 import { H, alt } from './seed-source.mjs';
-import { relocate } from './places.mjs';
+import { relocate, slug as placeSlug } from './places.mjs';
+import { MORE } from './more-homes.mjs';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const dir = new URL('../', import.meta.url).pathname;
@@ -16,9 +17,12 @@ const homes = H.map(([no, street, area, style, status, price, beds, baths, sqft,
   return { id: slug(address), number: String(no), street, area, style, status, price, beds, baths, sqft, lot, year, parking, heating, tax, listed, headline, text, features,
     photos: ph.map((p, i) => { need.add(p); return { src: `photos/${p}.jpg`, sm: `photos/${p}-s.jpg`, alt: i ? alt[p] || '' : `Front of ${address}` }; }) };
 });
+const more = MORE.map(([no, street, area, city, region, country, currency, unit, style, status, price, beds, baths, sqft, lot, year, parking, heating, tax, listed, ph, headline, text, features]) => ({
+  id: placeSlug(`${no} ${street}`), number: String(no), street, area, style, status, price, beds, baths, sqft, lot, year, parking, heating, tax, listed, headline, text, features,
+  photos: ph.map((p, i) => { need.add(p); return { src: `photos/${p}.jpg`, sm: `photos/${p}-s.jpg`, alt: i ? alt[p] || '' : `Front of ${no} ${street}` }; }), city, region, country, currency, unit }));
 for (const p of need) for (const [w, s] of [[1600, ''], [760, '-s']]) {
   const out = `${dir}public/photos/${p}${s}.jpg`;
   if (!fs.existsSync(out)) execFileSync('curl', ['-sf', '--retry', '3', '-m', '60', '-o', out, url(idx[p], w)]);
 }
-fs.writeFileSync(dir + 'public/data/homes.json', '[\n' + homes.map(h => JSON.stringify(relocate(h))).join(',\n') + '\n]\n');
-console.log(homes.length, 'homes', need.size, 'photos', homes.flatMap(h => h.photos).filter(p => !p.alt).length, 'missing alt');
+fs.writeFileSync(dir + 'public/data/homes.json', '[\n' + [...homes.map(relocate), ...more].map(h => JSON.stringify(h)).join(',\n') + '\n]\n');
+console.log(homes.length + more.length, 'homes', need.size, 'photos', [...homes, ...more].flatMap(h => h.photos).filter(p => !p.alt).length, 'missing alt');

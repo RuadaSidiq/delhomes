@@ -38,6 +38,7 @@ function writeQuery() { if (!hasServer) return; const q = new URLSearchParams(Ob
 /* ---------- pieces ---------- */
 const statusTag = h => { const t = [isSample(h) && 'Sample', h.status !== 'sale' && STATUS[h.status]].filter(Boolean).join(', '); return t && `<span class="tag${h.status === 'sold' ? ' sold' : ''}">${t}</span>`; };
 const saveBtn = (h, label) => `<button class="save" type="button" data-save="${esc(h.id)}" aria-pressed="${saved.has(h.id)}" aria-label="Save ${esc(h.number)} ${esc(h.street)}"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M2 1.5h12v16.2l-6-4.4-6 4.4z"/></svg>${label ? `<span>${saved.has(h.id) ? 'Saved' : 'Save'}</span>` : ''}</button>`;
+const CARD = '(max-width:620px) 100vw, (max-width:1000px) 50vw, 33vw';
 const tile = (h, sizes) => `<article class="tile"><a href="${esc(href('home:' + h.id))}"><div class="pic">${img(h.photos[0], sizes)}</div>
   <div class="cap">${plate(h)}<div><h3>${esc(h.street)}</h3><p>${esc(town(h))}</p></div><div class="r"><strong>${money(h.price, h.currency)}</strong><p>${facts(h)}</p></div></div></a>${statusTag(h)}${saveBtn(h)}</article>`;
 
@@ -64,30 +65,28 @@ function start() {
   const all = live(); if (!all.length) return void (main.innerHTML = `<section class="empty wrap"><h1>No houses are listed right now</h1><p>Call ${esc(S().phone)} to hear what is coming up.</p></section>`);
   const pick = (id, not) => { const h = find(id); return h && all.includes(h) ? h : all.find(x => x !== not); };
   const hero = pick(S().hero), feat = pick(S().feature, hero);
-  const fresh = all.filter(h => h !== hero && h !== feat).slice(0, 7), f = fields(blank());
+  const fresh = all.filter(h => h !== hero && h !== feat).slice(0, 6), f = fields(blank());
   const small = all.filter(h => worth(h) < 900000 && !fresh.includes(h) && h !== hero && h !== feat).sort((a, b) => worth(a) - worth(b)).slice(0, 9);
   const lands = uniq('country').map(c => { const l = all.filter(h => h.country === c); return [c, l.length, [...new Set(l.map(h => h.city))].filter(Boolean)]; }).sort((a, b) => b[1] - a[1]);
   const porch = all.find(h => h.id === '72-marlowe-street')?.photos[1] || all.at(-1).photos[0];
   main.innerHTML = `
-  <section class="hero"><div class="lede"><ul class="lands">${lands.slice(0, 6).map(([c, n]) => `<li><a href="${href('homes')}" data-country="${esc(c)}">${esc(c)}<span>${n}</span></a></li>`).join('')}</ul><div><h1>${esc(S().intro)}</h1><p class="go">${link('homes', 'See the houses', 'btn')}${link('buying', 'How to buy', 'btn quiet')}</p></div></div>
+  <section class="hero"><div class="lede"><ul class="lands">${lands.slice(0, 6).map(([c]) => `<li><a href="${href('homes')}" data-country="${esc(c)}">${esc(c)}</a></li>`).join('')}</ul><div><h1>${esc(S().intro)}</h1><p class="go">${link('homes', 'See the houses', 'btn')}${link('buying', 'How to buy', 'btn quiet')}</p></div></div>
     <a class="shot" href="${esc(href('home:' + hero.id))}">${img(hero.photos[0], '(max-width:800px) 100vw, 76vw', 'fetchpriority="high"')}<span class="on">${plate(hero)}<span>${esc(hero.street)}, ${esc(hero.city || hero.area)}<br>${money(hero.price, hero.currency)}</span></span>${statusTag(hero)}</a></section>
-  <form class="sentence" id="sentence"><p>Show me <label><span class="vh">Type of house</span><select id="s-style" name="style">${f.style}</select></label> in <label><span class="vh">Country</span><select id="s-country" name="country">${f.country}</select></label> with <label><span class="vh">Bedrooms</span><select id="s-beds" name="beds">${f.beds}</select></label> bedrooms, up to <label><span class="vh">Highest price</span><select id="s-max" name="max">${f.max}</select></label>.</p><button class="btn white" type="submit">See ${plural(all.length, 'home')}</button></form>
-
-  ${fresh.length ? `<section class="index wrap"><div class="stick">${fresh.map((h, i) => `<div class="view${i ? '' : ' on'}">${img(h.photos[0], '(max-width:800px) 1px, 42vw')}</div>`).join('')}</div>
-    <div><h2>Newest on the list</h2><ol>${fresh.map(h => `<li><a href="${esc(href('home:' + h.id))}"><span class="th">${img(h.photos[0], '96px')}</span>${plate(h)}<span class="a"><b>${esc(h.street)}</b><i>${esc(town(h))}</i><i>${facts(h)}</i></span><span class="p">${money(h.price, h.currency)}<i>${isSample(h) ? 'Sample' : h.status === 'offer' ? 'Under offer' : day(h.listed, { day: 'numeric', month: 'short' })}</i></span></a></li>`).join('')}</ol>
-    ${link('homes', 'The full list', 'more')}</div></section>` : ''}
+  ${fresh.length ? `<section class="wrap showcase"><div class="head"><h2>Houses for sale</h2>${link('homes', 'View all houses', 'btn caps')}</div>
+    <div class="grid">${fresh.map(h => tile(h, CARD)).join('')}</div><p class="morebtn">${link('homes', 'View all houses', 'btn quiet caps')}</p></section>` : ''}
+  <form class="sentence" id="sentence"><p>Show me <label><span class="vh">Type of house</span><select id="s-style" name="style">${f.style}</select></label> in <label><span class="vh">Country</span><select id="s-country" name="country">${f.country}</select></label> with <label><span class="vh">Bedrooms</span><select id="s-beds" name="beds">${f.beds}</select></label> bedrooms, up to <label><span class="vh">Highest price</span><select id="s-max" name="max">${f.max}</select></label>.</p><button class="btn white" type="submit">See the houses</button></form>
 
   ${feat && feat !== hero ? `<section class="feature"><a class="one" href="${esc(href('home:' + feat.id))}" tabindex="-1" aria-hidden="true">${img(feat.photos[2] || feat.photos[0], '(max-width:800px) 100vw, 60vw')}</a>
     <div class="words">${plate(feat)}<h2>${esc(feat.headline)}</h2><p>${esc(feat.text)}</p><p class="price">${esc(feat.street)}, ${esc(town(feat))}<br>${money(feat.price, feat.currency)}${isSample(feat) ? ', sample' : ''}</p>${link('home:' + feat.id, 'See the house', 'btn')}</div>
     ${feat.photos[3] ? `<figure class="two">${img(feat.photos[3], '(max-width:800px) 60vw, 25vw')}</figure>` : ''}<figure class="three">${img(feat.photos[0], '(max-width:800px) 100vw, 40vw')}</figure></section>` : ''}
 
-  <section class="areas wrap"><h2>By country</h2><ul>${lands.map(([c, n, cities]) => `<li><a href="${href('homes')}" data-country="${esc(c)}"><b>${esc(c)}</b><span>${plural(n, 'home')}</span><span>${esc(cities.slice(0, 5).join(', '))}${cities.length > 5 ? ` and ${cities.length - 5} more` : ''}</span></a></li>`).join('')}</ul></section>
+  <section class="areas wrap"><h2>By country</h2><ul>${lands.map(([c, , cities]) => `<li><a href="${href('homes')}" data-country="${esc(c)}"><b>${esc(c)}</b><span>${esc(cities.slice(0, 6).join(', '))}${cities.length > 6 ? ' and more' : ''}</span></a></li>`).join('')}</ul></section>
 
   ${small.length > 2 ? `<section class="strip"><div class="head wrap"><h2>Under ${shortMoney(900000)}</h2><div class="arrows"><button type="button" data-by="-1" aria-label="Previous homes">${arrow(1)}</button><button type="button" data-by="1" aria-label="More homes">${arrow()}</button></div></div>
     <div class="run" tabindex="0" aria-label="Homes under ${shortMoney(900000)}">${small.map(h => `<a href="${esc(href('home:' + h.id))}">${img(h.photos[0], '480px')}<span class="cap">${plate(h)}<span><b>${esc(h.street)}, ${esc(h.city || h.area)}</b><br>${money(h.price, h.currency)}${isSample(h) ? ', sample' : ''}</span></span></a>`).join('')}</div></section>` : ''}
 
   <section class="wrap how"><h2>How buying works</h2>${stepList()}</section>
-  <section class="visit"><div class="pic">${img(porch, '(max-width:800px) 100vw, 45vw')}</div><div class="qa"><h2>Seeing a house in person</h2>
+  <section class="visit"><div class="pic">${img(porch, CARD)}</div><div class="qa"><h2>Seeing a house in person</h2>
     ${FAQ}
     ${link('contact', 'Ask something else', 'more')}</div></section>`;
 
@@ -95,16 +94,15 @@ function start() {
   const read = () => ({ ...blank(), ...Object.fromEntries(new FormData(form)) });
   const size = () => $$('select', form).forEach(s => { const c = document.createElement('canvas').getContext('2d'); c.font = getComputedStyle(s).font; s.style.width = Math.ceil(c.measureText(s.selectedOptions[0].text).width) + 30 + 'px'; });
   size(); document.fonts?.ready.then(size);
-  form.addEventListener('change', () => { size(); const n = match(read()).length; $('button', form).textContent = n ? `See ${plural(n, 'home')}` : 'Nothing matches yet'; $('button', form).disabled = !n; });
+  form.addEventListener('change', () => { size(); const n = match(read()).length; $('button', form).textContent = n ? 'See the houses' : 'Nothing matches yet'; $('button', form).disabled = !n; });
   form.addEventListener('submit', e => { e.preventDefault(); filter = read(); go('homes', true); });
-  const views = $$('.stick .view');
-  $$('.index li').forEach((li, i) => ['pointerenter', 'focusin'].forEach(ev => li.addEventListener(ev, () => views.forEach((v, j) => v.classList.toggle('on', i === j)))));
   const run = $('.run'); if (run) { $$('.arrows button').forEach(b => b.onclick = () => run.scrollBy({ left: b.dataset.by * run.clientWidth * .7, behavior: 'smooth' })); keys(run); }
 }
 const arrow = back => `<svg viewBox="0 0 24 24" aria-hidden="true"${back ? ' style="transform:scaleX(-1)"' : ''}><path d="M4 12h15M13 6l6 6-6 6"/></svg>`;
 const keys = el => el.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); el.scrollBy({ left: d * el.clientWidth * .6, behavior: 'smooth' }); } });
 
 /* ---------- homes for sale ---------- */
+const STEP = 24; let shown = STEP;
 function homes() {
   const f = fields(filter);
   main.innerHTML = `<section class="wrap listing"><h1 id="tally"></h1>
@@ -113,12 +111,13 @@ function homes() {
     <label>Order<select id="f-sort" name="sort">${opts([['new', 'newest first'], ['low', 'lowest price'], ['high', 'highest price'], ['size', 'largest']], filter.sort)}</select></label></form><div id="results"></div></section>`;
   const draw = () => {
     const l = match(filter), any = Object.entries(filter).some(([k, v]) => v && k !== 'sort');
-    $('#tally').textContent = l.length ? `${plural(l.length, 'home')} for sale${filter.city || filter.country ? ' in ' + (filter.city || filter.country) : ''}` : 'No homes match that';
-    $('#results').innerHTML = l.length ? `<div class="grid">${l.map(h => tile(h, '(max-width:800px) 100vw, 55vw')).join('')}</div>` : `<div class="empty"><p>Try a higher price or another country. New houses are added most weeks.</p></div>`;
+    $('#tally').textContent = l.length ? `Homes for sale${filter.city || filter.country ? ' in ' + (filter.city || filter.country) : ''}` : 'No homes match that';
+    $('#results').innerHTML = l.length ? `<div class="grid">${l.slice(0, shown).map(h => tile(h, CARD)).join('')}</div>${l.length > shown ? '<p class="morebtn"><button type="button" class="btn quiet" id="moreh">Show more houses</button></p>' : ''}` : `<div class="empty"><p>Try a higher price or another country. New houses are added most weeks.</p></div>`;
     if (any) $('#results').insertAdjacentHTML('afterbegin', '<button type="button" class="clear">Clear filters</button>');
-    $('.clear')?.addEventListener('click', () => { filter = blank(); writeQuery(); homes(); });
+    $('#moreh')?.addEventListener('click', () => { const at = shown; shown += STEP; draw(); $$('#results .tile a')[at]?.focus({ preventScroll: true }); });
+    $('.clear')?.addEventListener('click', () => { filter = blank(); shown = STEP; writeQuery(); homes(); });
   };
-  $('#bar').addEventListener('input', e => { filter = { ...filter, ...Object.fromEntries(new FormData($('#bar'))) }; if (e.target.name === 'country') { filter.city = ''; $('#f-city').innerHTML = fields(filter).city; } writeQuery(); draw(); });
+  $('#bar').addEventListener('input', e => { shown = STEP; filter = { ...filter, ...Object.fromEntries(new FormData($('#bar'))) }; if (e.target.name === 'country') { filter.city = ''; $('#f-city').innerHTML = fields(filter).city; } writeQuery(); draw(); });
   $('.filt').onclick = e => { const on = $('#bar').classList.toggle('open'); e.target.setAttribute('aria-expanded', on); e.target.textContent = on ? 'Hide filters' : 'Filters'; };
   $('#bar').addEventListener('submit', e => e.preventDefault());
   draw();
@@ -126,7 +125,7 @@ function homes() {
 
 function savedPage() {
   const l = saved.all().map(find).filter(h => h && h.status !== 'draft');
-  main.innerHTML = `<section class="wrap listing"><h1>${l.length ? `${plural(l.length, 'home')} you saved` : 'Nothing saved yet'}</h1>${l.length ? `<p class="sub">Kept in this browser only.</p><div class="grid">${l.map(h => tile(h, '(max-width:800px) 100vw, 55vw')).join('')}</div>` : `<div class="empty"><p>Use the bookmark on any house to keep it here while you decide.</p>${link('homes', 'Look through the homes', 'btn')}</div>`}</section>`;
+  main.innerHTML = `<section class="wrap listing"><h1>${l.length ? 'Homes you saved' : 'Nothing saved yet'}</h1>${l.length ? `<p class="sub">Kept in this browser only.</p><div class="grid">${l.map(h => tile(h, CARD)).join('')}</div>` : `<div class="empty"><p>Use the bookmark on any house to keep it here while you decide.</p>${link('homes', 'Look through the homes', 'btn')}</div>`}</section>`;
 }
 
 function sold() {
@@ -152,7 +151,7 @@ function home(id) {
     <dl class="spec">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>
   ${open ? `<div class="act"><section class="view-form" id="viewing"><h2>${h.status === 'offer' ? 'Register your interest' : 'Ask for a viewing'}</h2>${enquiry(h)}</section>
   <section class="cost"><h2>What it might cost a month</h2><form id="calc"><label>Deposit <output id="o-dep"></output><input id="c-dep" type="range" min="0" max="60" step="5" value="20"></label><label>Interest rate <output id="o-rate"></output><input id="c-rate" type="range" min="1" max="12" step="0.1" value="6.5"></label><label>Length of loan <output id="o-yrs"></output><input id="c-yrs" type="range" min="10" max="35" step="5" value="30"></label></form><p class="sum"><strong id="o-sum"></strong> a month</p><p class="note" id="o-note"></p></section></div>` : ''}
-  <section class="wrap near"><h2>${near.length && near.every(x => x.country === h.country) ? `More in ${esc(h.country || h.area)}` : 'Other homes'}</h2><div class="grid trio">${near.map(x => tile(x, '(max-width:800px) 100vw, 45vw')).join('')}</div></section>
+  <section class="wrap near"><h2>${near.length && near.every(x => x.country === h.country) ? `More in ${esc(h.country || h.area)}` : 'Other homes'}</h2><div class="grid trio">${near.map(x => tile(x, CARD)).join('')}</div></section>
   ${h.status === 'sale' ? `<div class="buybar"><span><b>${cash(h.price)}</b>${esc(title)}</span>${link('buy:' + h.id, 'Purchase', 'btn')}</div>` : ''}</article>`;
   $('#toview')?.addEventListener('click', () => { $('#viewing').scrollIntoView({ behavior: 'smooth' }); $('#e-name').focus({ preventScroll: true }); });
 
@@ -229,7 +228,7 @@ async function draw(keep) {
 }
 export async function go(r, keepFilter) {
   if (guard && !(await guard())) return; guard = null;
-  if (r === 'homes' && !keepFilter) filter = blank();
+  if (r === 'homes') { shown = STEP; if (!keepFilter) filter = blank(); }
   if (hasServer) { history.pushState(null, '', href(r)); if (r === 'homes') writeQuery(); draw(); }
   else if (location.hash === href(r)) draw(); else location.hash = href(r);
 }
