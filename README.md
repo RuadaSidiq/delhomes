@@ -41,6 +41,6 @@ Every push to `main` publishes the site and uses part of the free plan's monthly
 - For each purchase the owner records the buyer, the agreed price and every payment. Paid and left are worked out from the payment lines.
 - Each purchase has a private link for the buyer. It shows the balance, and the bank details only if the owner switches them on for that buyer.
 - Buyers, payments and bank accounts are never included in public pages. Bank accounts are set under **Details**.
-- A house whose photos all come from `public/photos` counts as a sample: it is labelled, kept out of search engines and can't be purchased.
+- A house whose photos all come from `public/photos` counts as a starting house: it is kept out of search engines and purchase requests stay closed until the owner adds a photo.
 - Sample house locations are in `scripts/places.mjs`. Example purchases are in `lib/samples.js`.
 - The API lives twice, in `server.js` and `netlify/functions/site.mjs`. Change both.

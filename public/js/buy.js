@@ -22,7 +22,7 @@ export function buy(main, h) {
   const sample = isSample(h), open = h.status === 'sale';
   main.innerHTML = `<section class="wrap checkout"><aside><a class="back" href="${esc(href('home:' + h.id))}">Back to the house</a><div class="pic">${img(h.photos[0], '(max-width:800px) 100vw, 38vw', 'fetchpriority="high"')}</div>
     <div class="who">${plate(h)}<div><h2>${esc(h.street)}</h2><p>${esc(place(h))}</p><p>${facts(h)}</p></div></div><p class="big">${money(h.price, h.currency)}</p></aside>
-    <div><h1>Purchase this house</h1>${sample ? '<p class="notice"><strong>Sample listing.</strong> This page shows how a purchase works. The house isn’t real, so the form can’t be sent.</p>' : ''}
+    <div><h1>Purchase this house</h1>${sample ? '<p class="notice">Purchase requests for this house aren’t open yet. Call us or ask for a viewing and we will tell you when they are.</p>' : ''}
     ${open ? `<p class="sub">Send your details to start. Nothing is charged here and you are not committed to anything. We reply to agree the price, the dates and how to pay.</p>
     <form id="buy" class="enq" novalidate><label>Full name<input id="b-name" name="name" autocomplete="name"></label><label>Email<input id="b-email" name="email" type="email" autocomplete="email"></label>
       <label>Phone, with country code<input id="b-phone" name="phone" type="tel" autocomplete="tel" placeholder="+1 555 014 0000"></label><label>Where you live<input id="b-address" name="address" autocomplete="country-name" placeholder="City and country"></label>
@@ -53,7 +53,7 @@ export async function mine(main, token) {
   main.innerHTML = '<p class="loading">Opening your purchase</p>'; let p;
   try { p = await store.purchase(token); } catch (e) { return void (main.innerHTML = `<section class="empty wrap"><h1>We can’t open this purchase</h1><p>${esc(e.message)} Check the link, or call ${esc(state.settings.phone)}.</p></section>`); }
   const { paid, left, pct } = sums(p), a = p.account, over = p.stage === 'cancelled', row = (k, v) => v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '';
-  main.innerHTML = `<section class="wrap mine">${p.sample ? '<p class="notice"><strong>Sample purchase.</strong> This is what a buyer sees on their private page. The names and amounts are made up.</p>' : ''}
+  main.innerHTML = `<section class="wrap mine">
     <header><p class="sub">${esc(p.name)}</p><h1>${esc(p.title)}</h1><p class="stage ${p.stage}">${STAGE[p.stage]}</p></header>
     <dl class="totals"><div><dt>Price</dt><dd>${money(p.price, p.currency)}</dd></div><div><dt>Paid</dt><dd>${money(paid, p.currency)}</dd></div><div><dt>Left to pay</dt><dd>${money(left, p.currency)}</dd></div></dl>${bar(p)}<p class="hint">${pct}% paid</p>
     ${p.message ? `<p class="say2">${esc(p.message)}</p>` : ''}

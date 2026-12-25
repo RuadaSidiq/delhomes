@@ -1,5 +1,5 @@
 import { state, store, hasServer } from './store.js';
-import { $, $$, esc, money, shortMoney, count, plural, day, localDate, STATUS, href, route, deep, plate, img, facts, toast, saved, rough, isSample, place, town } from './util.js';
+import { $, $$, esc, money, shortMoney, count, plural, day, localDate, STATUS, href, route, deep, plate, img, facts, toast, saved, rough, place, town } from './util.js';
 import { buying, buy, mine, stepList } from './buy.js';
 
 const main = $('#main');
@@ -36,7 +36,7 @@ function readQuery() { if (!hasServer) return; const q = new URLSearchParams(loc
 function writeQuery() { if (!hasServer) return; const q = new URLSearchParams(Object.entries(filter).filter(([k, v]) => v && !(k === 'sort' && v === 'new'))); history.replaceState(null, '', '/homes' + (q.size ? '?' + q : '')); }
 
 /* ---------- pieces ---------- */
-const statusTag = h => { const t = [isSample(h) && 'Sample', h.status !== 'sale' && STATUS[h.status]].filter(Boolean).join(', '); return t && `<span class="tag${h.status === 'sold' ? ' sold' : ''}">${t}</span>`; };
+const statusTag = h => { const t = h.status !== 'sale' && STATUS[h.status]; return t && `<span class="tag${h.status === 'sold' ? ' sold' : ''}">${t}</span>`; };
 const saveBtn = (h, label) => `<button class="save" type="button" data-save="${esc(h.id)}" aria-pressed="${saved.has(h.id)}" aria-label="Save ${esc(h.number)} ${esc(h.street)}"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M2 1.5h12v16.2l-6-4.4-6 4.4z"/></svg>${label ? `<span>${saved.has(h.id) ? 'Saved' : 'Save'}</span>` : ''}</button>`;
 const CARD = '(max-width:620px) 100vw, (max-width:1000px) 50vw, 33vw';
 const tile = (h, sizes) => `<article class="tile"><a href="${esc(href('home:' + h.id))}"><div class="pic">${img(h.photos[0], sizes)}</div>
@@ -77,13 +77,13 @@ function start() {
   <form class="sentence" id="sentence"><p>Show me <label><span class="vh">Type of house</span><select id="s-style" name="style">${f.style}</select></label> in <label><span class="vh">Country</span><select id="s-country" name="country">${f.country}</select></label> with <label><span class="vh">Bedrooms</span><select id="s-beds" name="beds">${f.beds}</select></label> bedrooms, up to <label><span class="vh">Highest price</span><select id="s-max" name="max">${f.max}</select></label>.</p><button class="btn white" type="submit">See the houses</button></form>
 
   ${feat && feat !== hero ? `<section class="feature"><a class="one" href="${esc(href('home:' + feat.id))}" tabindex="-1" aria-hidden="true">${img(feat.photos[2] || feat.photos[0], '(max-width:800px) 100vw, 60vw')}</a>
-    <div class="words">${plate(feat)}<h2>${esc(feat.headline)}</h2><p>${esc(feat.text)}</p><p class="price">${esc(feat.street)}, ${esc(town(feat))}<br>${money(feat.price, feat.currency)}${isSample(feat) ? ', sample' : ''}</p>${link('home:' + feat.id, 'See the house', 'btn')}</div>
+    <div class="words">${plate(feat)}<h2>${esc(feat.headline)}</h2><p>${esc(feat.text)}</p><p class="price">${esc(feat.street)}, ${esc(town(feat))}<br>${money(feat.price, feat.currency)}</p>${link('home:' + feat.id, 'See the house', 'btn')}</div>
     ${feat.photos[3] ? `<figure class="two">${img(feat.photos[3], '(max-width:800px) 60vw, 25vw')}</figure>` : ''}<figure class="three">${img(feat.photos[0], '(max-width:800px) 100vw, 40vw')}</figure></section>` : ''}
 
   <section class="areas wrap"><h2>By country</h2><ul>${lands.map(([c, , cities]) => `<li><a href="${href('homes')}" data-country="${esc(c)}"><b>${esc(c)}</b><span>${esc(cities.slice(0, 6).join(', '))}${cities.length > 6 ? ' and more' : ''}</span></a></li>`).join('')}</ul></section>
 
   ${small.length > 2 ? `<section class="strip"><div class="head wrap"><h2>Under ${shortMoney(900000)}</h2><div class="arrows"><button type="button" data-by="-1" aria-label="Previous homes">${arrow(1)}</button><button type="button" data-by="1" aria-label="More homes">${arrow()}</button></div></div>
-    <div class="run" tabindex="0" aria-label="Homes under ${shortMoney(900000)}">${small.map(h => `<a href="${esc(href('home:' + h.id))}">${img(h.photos[0], '480px')}<span class="cap">${plate(h)}<span><b>${esc(h.street)}, ${esc(h.city || h.area)}</b><br>${money(h.price, h.currency)}${isSample(h) ? ', sample' : ''}</span></span></a>`).join('')}</div></section>` : ''}
+    <div class="run" tabindex="0" aria-label="Homes under ${shortMoney(900000)}">${small.map(h => `<a href="${esc(href('home:' + h.id))}">${img(h.photos[0], '480px')}<span class="cap">${plate(h)}<span><b>${esc(h.street)}, ${esc(h.city || h.area)}</b><br>${money(h.price, h.currency)}</span></span></a>`).join('')}</div></section>` : ''}
 
   <section class="wrap how"><h2>How buying works</h2>${stepList()}</section>
   <section class="visit"><div class="pic">${img(porch, CARD)}</div><div class="qa"><h2>Seeing a house in person</h2>
@@ -130,7 +130,7 @@ function savedPage() {
 
 function sold() {
   const l = state.homes.filter(h => h.status === 'sold').sort((a, b) => a.listed < b.listed ? 1 : -1);
-  main.innerHTML = `<section class="wrap soldlist"><h1>Sold</h1><p class="sub">Past houses stay here as a record of what sold and the last asking price.</p>${l.length ? `<ul>${l.map(h => `<li><a href="${esc(href('home:' + h.id))}"><div class="pic">${img(h.photos[0], '(max-width:800px) 40vw, 24vw')}</div>${plate(h)}<div class="a"><h2>${esc(h.street)}</h2><p>${esc(town(h))}</p><p>${facts(h)}</p></div><p class="h">${esc(h.headline)}</p><p class="p">${money(h.price, h.currency)}<br><span>${isSample(h) ? 'Sample' : `Listed ${day(h.listed, { month: 'long', year: 'numeric' })}`}</span></p></a></li>`).join('')}</ul>` : '<p>No sales recorded yet.</p>'}</section>`;
+  main.innerHTML = `<section class="wrap soldlist"><h1>Sold</h1><p class="sub">Past houses stay here as a record of what sold and the last asking price.</p>${l.length ? `<ul>${l.map(h => `<li><a href="${esc(href('home:' + h.id))}"><div class="pic">${img(h.photos[0], '(max-width:800px) 40vw, 24vw')}</div>${plate(h)}<div class="a"><h2>${esc(h.street)}</h2><p>${esc(town(h))}</p><p>${facts(h)}</p></div><p class="h">${esc(h.headline)}</p><p class="p">${money(h.price, h.currency)}<br><span>Listed ${day(h.listed, { month: 'long', year: 'numeric' })}</span></p></a></li>`).join('')}</ul>` : '<p>No sales recorded yet.</p>'}</section>`;
 }
 
 /* ---------- one house ---------- */
@@ -144,7 +144,6 @@ function home(id) {
   <div class="film" tabindex="0" aria-label="Photos of the house">${h.photos.map((p, i) => `<button type="button" data-i="${i}" aria-label="Enlarge: ${esc(p.alt || 'photo ' + (i + 1))}">${img(p, '(max-width:800px) 100vw, 75vw', i ? '' : 'fetchpriority="high"')}</button>`).join('')}</div>
   <div class="filmbar wrap"><p id="shotname">${esc(h.photos[0]?.alt || '')}</p><span id="shotno">1 of ${h.photos.length}</span><div class="arrows"><button type="button" data-by="-1" aria-label="Previous photo">${arrow(1)}</button><button type="button" data-by="1" aria-label="Next photo">${arrow()}</button></div></div>
   <header class="wrap title">${plate(h)}<div><h1>${esc(h.street)}</h1><p>${esc(place(h))}</p></div><div class="ask-price"><strong>${cash(h.price)}</strong><p>${STATUS[h.status]}</p>${open ? `<p class="go">${h.status === 'sale' ? link('buy:' + h.id, 'Purchase this house', 'btn') : ''}<button type="button" class="btn quiet" id="toview">${h.status === 'sale' ? 'Ask for a viewing' : 'Register your interest'}</button></p>` : ''}</div></header>
-  ${isSample(h) ? '<div class="wrap"><p class="notice"><strong>Sample listing.</strong> It shows how the website looks. This house isn’t real and can’t be purchased.</p></div>' : ''}
   <div class="wrap body"><div class="story"><h2>${esc(h.headline)}</h2>${h.text.split(/\n+/).map(t => `<p>${esc(t)}</p>`).join('')}
     ${h.features.length ? `<ul class="feat">${h.features.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
     <div class="tools">${saveBtn(h, true)}<button type="button" class="textbtn" id="copy">Copy link</button></div></div>
