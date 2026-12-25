@@ -25,10 +25,3 @@ Without `ADMIN_PASSWORD`, a random password is printed once on first start. Chan
 Phone, email, address and hours (Admin, Details); the four viewing answers in `public/js/app.js`; all sample houses (Admin, Details, Remove sample houses). Addresses and prices are invented. Sample photos come from Unsplash and Pexels, and interiors are not from the same house as the exterior in most listings.
 
 New enquiries appear in the admin. They are not emailed.
-
-## Cloudflare (optional hosting)
-`cloudflare/worker.js` is a second version of `server.js` that runs on Cloudflare Workers. Change both when you change the API or page tags. Listings, enquiries, settings and uploaded photos live in the Worker's Durable Object storage, so a redeploy does not erase them; deleting the Worker does.
-
-    npx wrangler deploy                      # publish code or design changes
-    npx wrangler secret put ADMIN_PASSWORD   # used only before the first start
-    ADMIN_PASSWORD='...' node cloudflare/upload-photos.mjs https://the-site   # sample photos, once on a new site

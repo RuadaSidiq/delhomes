@@ -1,6 +1,3 @@
 node_modules
 storage
 .env
-.wrangler
-.dev.vars
-cloudflare/static.gen.js
