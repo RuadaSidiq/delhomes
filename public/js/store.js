@@ -4,7 +4,7 @@ const bootEl = document.getElementById('boot');
 export const hasServer = !!bootEl;
 export const fallbackSettings = {
   name: 'Delhomes', phone: '(555) 014-0172', email: 'hello@delhomes.site', address: '18 Chandler Street, Old Town', hours: 'Monday to Saturday, 9 to 6',
-  currency: 'USD', areaUnit: 'sq ft', intro: 'Houses for sale across the US, UK, Australia, Germany and beyond.', steps: '', hero: '41-tamarack-lane', feature: '9-saltmarsh-road',
+  currency: 'USD', areaUnit: 'sq ft', intro: 'Houses for sale across the US, UK, Australia, Germany and beyond.', steps: '', paySteps: '', payMethods: '', payStages: '', hero: '41-tamarack-lane', feature: '9-saltmarsh-road',
 };
 export const state = { homes: [], settings: fallbackSettings, admin: false };
 
@@ -37,6 +37,7 @@ const server = {
   dropEnquiry: id => call('DELETE', '/enquiries/' + id),
   requestPurchase: b => call('POST', '/purchases', b),
   purchase: token => call('GET', '/purchase/' + token),
+  notice: (token, b) => call('POST', `/purchase/${token}/notice`, b),
   purchases: () => call('GET', '/purchases'),
   putPurchase: p => call('PUT', '/purchases/' + p.id, p),
   dropPurchase: id => call('DELETE', '/purchases/' + id),
@@ -78,7 +79,7 @@ const hosted = {
   dropEnquiry: id => soon(need().doc('enquiries/' + id).delete()),
 };
 const live = async () => { throw new Error('Purchases only work on the live website.'); };
-Object.assign(hosted, { requestPurchase: live, purchase: live, putPurchase: live, dropPurchase: live, putAccounts: live, purchases: async () => [], accounts: async () => [] });
+Object.assign(hosted, { requestPurchase: live, purchase: live, notice: live, putPurchase: live, dropPurchase: live, putAccounts: live, purchases: async () => [], accounts: async () => [] });
 export const store = hasServer ? server : hosted;
 
 export async function saveHome(h, isNew) {

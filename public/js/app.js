@@ -1,6 +1,6 @@
 import { state, store, hasServer } from './store.js';
 import { $, $$, esc, money, shortMoney, count, plural, day, localDate, STATUS, href, route, deep, plate, img, facts, toast, saved, rough, place, town } from './util.js';
-import { buying, buy, mine, stepList } from './buy.js';
+import { buying, paying, buy, mine, stepList } from './buy.js';
 
 const main = $('#main');
 const S = () => state.settings;
@@ -50,7 +50,7 @@ function chrome(r) {
   const k = saved.all().filter(id => find(id)).length;
   $('#top').innerHTML = isAdmin ? '' : `<header class="top"><a class="logo" href="${href('')}">${logo('')}</a>
     <button type="button" class="menu" aria-expanded="false" aria-controls="nav">Menu</button>
-    <nav id="nav" aria-label="Main"><a href="${href('homes')}"${cur('homes')}>Homes for sale</a><a href="${href('buying')}"${cur('buying')}>How to buy</a><a href="${href('sold')}"${cur('sold')}>Sold</a><a href="${href('saved')}"${cur('saved')}>Saved${k ? ` <span class="n">${k}</span>` : ''}</a><a href="${href('contact')}"${cur('contact')}>Contact</a><a class="navtel" href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">Call ${esc(s.phone)}</a></nav>
+    <nav id="nav" aria-label="Main"><a href="${href('homes')}"${cur('homes')}>Homes for sale</a><a href="${href('buying')}"${cur('buying')}>How to buy</a><a href="${href('paying')}"${cur('paying')}>How to pay</a><a href="${href('sold')}"${cur('sold')}>Sold</a><a href="${href('saved')}"${cur('saved')}>Saved${k ? ` <span class="n">${k}</span>` : ''}</a><a href="${href('contact')}"${cur('contact')}>Contact</a><a class="navtel" href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">Call ${esc(s.phone)}</a></nav>
     <a class="tel" href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a></header>`;
   $('.menu')?.addEventListener('click', e => { const on = $('.top').classList.toggle('open'); e.target.setAttribute('aria-expanded', on); e.target.textContent = on ? 'Close' : 'Menu'; });
   $('#foot').innerHTML = isAdmin ? '' : `<footer class="foot"><a class="logo" href="${href('')}">${logo('-white')}</a>
@@ -211,14 +211,14 @@ function contact() {
 const missing = () => { main.innerHTML = `<section class="empty wrap"><h1>There’s no page at this address</h1><p>The house may have been taken off the list.</p>${link('homes', 'See what is for sale', 'btn')}</section>`; };
 
 /* ---------- routing ---------- */
-const TITLES = { '': '', homes: 'Homes for sale', sold: 'Sold', saved: 'Saved homes', contact: 'Contact', buying: 'How to buy', purchase: 'Your purchase' };
+const TITLES = { '': '', homes: 'Homes for sale', sold: 'Sold', saved: 'Saved homes', contact: 'Contact', buying: 'How to buy', paying: 'How to pay', purchase: 'Your purchase' };
 let last, guard;
 export const setGuard = f => guard = f;
 async function draw(keep) {
   const r = route(), [n, id] = r.split(':');
   chrome(r);
   if (n.startsWith('admin')) { main.innerHTML = '<p class="loading">Opening the admin</p>'; await store.ready; const m = await import('./admin.js'); if (route() !== r) return; m.admin(n, id, main); }
-  else ({ '': start, homes, sold, saved: savedPage, contact, home: () => home(id), buying: () => buying(main, FAQ), buy: () => { const h = find(id); h ? buy(main, h) : missing(); }, purchase: () => mine(main, id) }[n] || missing)();
+  else ({ '': start, homes, sold, saved: savedPage, contact, home: () => home(id), buying: () => buying(main, FAQ), paying: () => paying(main), buy: () => { const h = find(id); h ? buy(main, h) : missing(); }, purchase: () => mine(main, id) }[n] || missing)();
   document.body.classList.toggle('has-bar', !!$('.buybar'));
   const h = /^(home|buy)$/.test(n) && find(id), t = h ? `${h.number} ${h.street}, ${h.city || h.area}` : n.startsWith('admin') ? 'Admin' : TITLES[n] ?? 'Page not found';
   if (hasServer) document.title = t ? `${t} | ${S().name}` : `${S().name}, houses for sale`;

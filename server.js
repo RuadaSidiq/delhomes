@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanHome, cleanSettings, defaults, isSample } from './lib/validate.js';
-import { buyerView, cleanAccounts, cleanPurchase, requestPurchase } from './lib/purchases.js';
+import { addNotice, buyerView, cleanAccounts, cleanPurchase, requestPurchase } from './lib/purchases.js';
 import { sampleAccounts, samplePurchases } from './lib/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -155,6 +155,13 @@ api.get('/purchase/:token', (req, res) => {
   const p = purchases().find(x => x.token === req.params.token);
   p ? res.json(buyerView(p, accounts(), allHomes())) : res.status(404).json({ error: 'There is no purchase at this link.' });
 });
+api.post('/purchase/:token/notice', limit('notice', 10, 60), json, (req, res) => {
+  const l = purchases(), i = l.findIndex(x => x.token === req.params.token);
+  if (i < 0) return res.status(404).json({ error: 'There is no purchase at this link.' });
+  const { purchase, error } = addNotice(l[i], req.body || {});
+  if (error) return res.status(400).json({ error });
+  l[i] = purchase; kvSet('purchases', l); res.json(buyerView(purchase, accounts(), allHomes()));
+});
 api.get('/purchases', admin, (req, res) => res.json(purchases()));
 api.put('/purchases/:id', admin, json, (req, res) => {
   const l = purchases(), i = l.findIndex(p => p.id === req.params.id), { purchase, error } = cleanPurchase({ ...req.body, id: req.params.id }, l[i]);
@@ -173,14 +180,14 @@ const origin = req => process.env.SITE_URL?.replace(/\/$/, '') || `${req.protoco
 
 app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /api\nSitemap: ${origin(req)}/sitemap.xml\n`));
 app.get('/sitemap.xml', (req, res) => {
-  const urls = ['/', '/homes', '/buying', '/sold', '/contact', ...publicHomes().filter(h => !isSample(h)).map(h => '/homes/' + h.id)];
+  const urls = ['/', '/homes', '/buying', '/paying', '/sold', '/contact', ...publicHomes().filter(h => !isSample(h)).map(h => '/homes/' + h.id)];
   res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${esc(origin(req) + u)}</loc></url>`).join('')}</urlset>`);
 });
 app.use('/uploads', express.static(UPLOADS, { maxAge: '1y', immutable: true, index: false }));
 app.use('/data', (req, res) => res.sendStatus(404)); // the seed file includes drafts
 app.use(express.static(PUBLIC, { index: false, setHeaders: (res, f) => { if (/photos|fonts/.test(f)) res.set('Cache-Control', 'public, max-age=2592000'); } }));
 
-const pages = { '/': '', '/homes': 'Homes for sale', '/sold': 'Sold', '/buying': 'How to buy', '/saved': 'Saved homes', '/contact': 'Contact' };
+const pages = { '/': '', '/homes': 'Homes for sale', '/sold': 'Sold', '/buying': 'How to buy', '/paying': 'How to pay', '/saved': 'Saved homes', '/contact': 'Contact' };
 app.get('/{*path}', (req, res) => {
   const s = settings(), homes = publicHomes(), url = req.path.replace(/(.)\/$/, '$1');
   const home = homes.find(h => url === '/homes/' + h.id || url === '/buy/' + h.id), isAdm = /^\/admin(\/|$)/.test(url), mine = /^\/purchase\/[\w-]+$/.test(url);

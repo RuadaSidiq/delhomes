@@ -3,7 +3,7 @@
 import { getStore } from '@netlify/blobs';
 import crypto from 'node:crypto';
 import { cleanHome, cleanSettings, defaults, isSample } from '../../lib/validate.js';
-import { buyerView, cleanAccounts, cleanPurchase, requestPurchase } from '../../lib/purchases.js';
+import { addNotice, buyerView, cleanAccounts, cleanPurchase, requestPurchase } from '../../lib/purchases.js';
 import { sampleAccounts, samplePurchases } from '../../lib/samples.js';
 import { template, seed } from '../content.gen.mjs';
 
@@ -83,7 +83,7 @@ async function api(req, url, ip) {
   let me; const admin = async () => { me = await session(req); if (!me) throw new Stop(401, 'Please sign in again.'); };
   const cookie = (v, age) => ({ 'Set-Cookie': `sid=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${url.protocol === 'https:' ? '; Secure' : ''}` });
   let id; try { id = decodeURIComponent(url.pathname.split('/')[3] || ''); } catch { throw new Stop(400, 'The request could not be read.'); }
-  const route = `${req.method} ${url.pathname.replace(/^\/api\/(homes|enquiries|purchases|purchase)\/[^/]+$/, '/$1/:id').replace(/^\/api/, '')}`;
+  const route = `${req.method} ${url.pathname.replace(/^\/api\/(homes|enquiries|purchases|purchase)\/[^/]+$/, '/$1/:id').replace(/^\/api\/purchase\/[^/]+\/notice$/, '/purchase/:id/notice').replace(/^\/api/, '')}`;
   if (route.includes('/enquiries/:id') && !/^[\w-]{36}$/.test(id)) throw new Stop(404, 'Not found');
 
   switch (route) {
@@ -173,6 +173,18 @@ async function api(req, url, ip) {
       if (!p) throw new Stop(404, 'There is no purchase at this link.');
       return reply(buyerView(p, await read('accounts', sampleAccounts), await homes(true)));
     }
+    case 'POST /purchase/:id/notice': {
+      await limit('notice', ip, 10, 60);
+      const b = await readJson(req), token = url.pathname.split('/')[3]; let saved;
+      await update('purchases', samplePurchases, l => {
+        const i = l.findIndex(x => x.token === token);
+        if (i < 0) throw new Stop(404, 'There is no purchase at this link.');
+        const { purchase, error } = addNotice(l[i], b);
+        if (error) throw new Stop(400, error);
+        l[i] = saved = purchase; return l;
+      });
+      return reply(buyerView(saved, await read('accounts', sampleAccounts), await homes(true)));
+    }
     case 'GET /purchases': await admin(); return reply(await read('purchases', samplePurchases));
     case 'PUT /purchases/:id': {
       await admin();
@@ -204,10 +216,10 @@ async function page(req, url) {
   if (path === '/robots.txt') return new Response(`User-agent: *\nDisallow: /admin\nDisallow: /api\nSitemap: ${origin}/sitemap.xml\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   const [list, s] = await Promise.all([homes(false), settings()]);
   if (path === '/sitemap.xml') {
-    const urls = ['/', '/homes', '/buying', '/sold', '/contact', ...list.filter(h => !isSample(h)).map(h => '/homes/' + h.id)];
+    const urls = ['/', '/homes', '/buying', '/paying', '/sold', '/contact', ...list.filter(h => !isSample(h)).map(h => '/homes/' + h.id)];
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${esc(origin + u)}</loc></url>`).join('')}</urlset>`, { headers: { 'Content-Type': 'application/xml; charset=utf-8' } });
   }
-  const pages = { '/': '', '/homes': 'Homes for sale', '/sold': 'Sold', '/buying': 'How to buy', '/saved': 'Saved homes', '/contact': 'Contact' };
+  const pages = { '/': '', '/homes': 'Homes for sale', '/sold': 'Sold', '/buying': 'How to buy', '/paying': 'How to pay', '/saved': 'Saved homes', '/contact': 'Contact' };
   const home = list.find(h => path === '/homes/' + h.id || path === '/buy/' + h.id), isAdm = /^\/admin(\/|$)/.test(path), mine = /^\/purchase\/[\w-]+$/.test(path);
   const found = home || isAdm || mine || Object.hasOwn(pages, path), hide = isAdm || mine || !found || path.startsWith('/buy/') || (home && isSample(home));
   const title = home ? `${home.number} ${home.street}, ${home.city || home.area}` : isAdm ? 'Admin' : mine ? 'Your purchase' : found ? pages[path] : 'Page not found';

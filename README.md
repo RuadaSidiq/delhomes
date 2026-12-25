@@ -40,6 +40,9 @@ Every push to `main` publishes the site and uses part of the free plan's monthly
 - Visitors press **Purchase** on a house. The request arrives in the admin under **Purchases**. No money is taken on the website.
 - For each purchase the owner records the buyer, the agreed price and every payment. Paid and left are worked out from the payment lines.
 - Each purchase has a private link for the buyer. It shows the balance, and the bank details only if the owner switches them on for that buyer.
+- On that page the buyer can press **I have sent this payment**. The purchase is then marked **Check payment** in the admin until the owner confirms or removes it.
+- An account that still has a starting account number (`lib/samples.js`) is never shown to a real buyer.
+- The text of the How to pay page is set under **Details**.
 - Buyers, payments and bank accounts are never included in public pages. Bank accounts are set under **Details**.
 - A house whose photos all come from `public/photos` counts as a starting house: it is kept out of search engines and purchase requests stay closed until the owner adds a photo.
 - Sample house locations are in `scripts/places.mjs`. Example purchases are in `lib/samples.js`.
