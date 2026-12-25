@@ -1,5 +1,6 @@
 // Downloads the placeholder photos and writes public/data/homes.json
 import { H, alt } from './seed-source.mjs';
+import { relocate } from './places.mjs';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const dir = new URL('../', import.meta.url).pathname;
@@ -19,5 +20,5 @@ for (const p of need) for (const [w, s] of [[1600, ''], [760, '-s']]) {
   const out = `${dir}public/photos/${p}${s}.jpg`;
   if (!fs.existsSync(out)) execFileSync('curl', ['-sf', '--retry', '3', '-m', '60', '-o', out, url(idx[p], w)]);
 }
-fs.writeFileSync(dir + 'public/data/homes.json', '[\n' + homes.map(h => JSON.stringify(h)).join(',\n') + '\n]\n');
+fs.writeFileSync(dir + 'public/data/homes.json', '[\n' + homes.map(h => JSON.stringify(relocate(h))).join(',\n') + '\n]\n');
 console.log(homes.length, 'homes', need.size, 'photos', homes.flatMap(h => h.photos).filter(p => !p.alt).length, 'missing alt');

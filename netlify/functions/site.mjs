@@ -2,7 +2,9 @@
 // which is shared by all deploys, so a new deploy never erases it.
 import { getStore } from '@netlify/blobs';
 import crypto from 'node:crypto';
-import { cleanHome, cleanSettings, defaults } from '../../lib/validate.js';
+import { cleanHome, cleanSettings, defaults, isSample } from '../../lib/validate.js';
+import { buyerView, cleanAccounts, cleanPurchase, requestPurchase } from '../../lib/purchases.js';
+import { sampleAccounts, samplePurchases } from '../../lib/samples.js';
 import { template, seed } from '../content.gen.mjs';
 
 export const config = { path: '/*', preferStatic: true };
@@ -81,7 +83,7 @@ async function api(req, url, ip) {
   let me; const admin = async () => { me = await session(req); if (!me) throw new Stop(401, 'Please sign in again.'); };
   const cookie = (v, age) => ({ 'Set-Cookie': `sid=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${url.protocol === 'https:' ? '; Secure' : ''}` });
   let id; try { id = decodeURIComponent(url.pathname.split('/')[3] || ''); } catch { throw new Stop(400, 'The request could not be read.'); }
-  const route = `${req.method} ${url.pathname.replace(/^\/api\/(homes|enquiries)\/[^/]+$/, '/$1/:id').replace(/^\/api/, '')}`;
+  const route = `${req.method} ${url.pathname.replace(/^\/api\/(homes|enquiries|purchases|purchase)\/[^/]+$/, '/$1/:id').replace(/^\/api/, '')}`;
   if (route.includes('/enquiries/:id') && !/^[\w-]{36}$/.test(id)) throw new Stop(404, 'Not found');
 
   switch (route) {
@@ -155,6 +157,36 @@ async function api(req, url, ip) {
       return reply({});
     }
     case 'DELETE /enquiries/:id': await admin(); await data().delete(`enquiries/${id}`); return reply({});
+
+    // Purchases and payment accounts. Everything here is private except one buyer's own page.
+    case 'POST /purchases': {
+      await limit('purchase', ip, 6, 60);
+      const b = await readJson(req);
+      if (b.website) return reply({}); // honeypot
+      const { purchase, error } = requestPurchase(b, (await homes(true)).find(h => h.id === b.home), (await settings()).currency);
+      if (error) throw new Stop(400, error);
+      await update('purchases', samplePurchases, l => [...l, purchase]);
+      return reply({ token: purchase.token });
+    }
+    case 'GET /purchase/:id': {
+      const p = (await read('purchases', samplePurchases)).find(x => x.token === id);
+      if (!p) throw new Stop(404, 'There is no purchase at this link.');
+      return reply(buyerView(p, await read('accounts', sampleAccounts), await homes(true)));
+    }
+    case 'GET /purchases': await admin(); return reply(await read('purchases', samplePurchases));
+    case 'PUT /purchases/:id': {
+      await admin();
+      const b = await readJson(req); let saved;
+      await update('purchases', samplePurchases, l => {
+        const i = l.findIndex(p => p.id === id), { purchase, error } = cleanPurchase({ ...b, id }, l[i]);
+        if (error) throw new Stop(400, error);
+        saved = purchase; i < 0 ? l.push(purchase) : l[i] = purchase; return l;
+      });
+      return reply(saved);
+    }
+    case 'DELETE /purchases/:id': await admin(); await update('purchases', samplePurchases, l => l.filter(p => p.id !== id)); return reply({});
+    case 'GET /accounts': await admin(); return reply(await read('accounts', sampleAccounts));
+    case 'PUT /accounts': { await admin(); const l = cleanAccounts(await readJson(req)); await data().setJSON('accounts', l); return reply(l); }
   }
   throw new Stop(404, 'Not found');
 }
@@ -172,18 +204,19 @@ async function page(req, url) {
   if (path === '/robots.txt') return new Response(`User-agent: *\nDisallow: /admin\nDisallow: /api\nSitemap: ${origin}/sitemap.xml\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   const [list, s] = await Promise.all([homes(false), settings()]);
   if (path === '/sitemap.xml') {
-    const urls = ['/', '/homes', '/sold', '/contact', ...list.map(h => '/homes/' + h.id)];
+    const urls = ['/', '/homes', '/buying', '/sold', '/contact', ...list.filter(h => !isSample(h)).map(h => '/homes/' + h.id)];
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${esc(origin + u)}</loc></url>`).join('')}</urlset>`, { headers: { 'Content-Type': 'application/xml; charset=utf-8' } });
   }
-  const pages = { '/': '', '/homes': 'Homes for sale', '/sold': 'Sold', '/saved': 'Saved homes', '/contact': 'Contact' };
-  const home = list.find(h => path === '/homes/' + h.id), isAdm = /^\/admin(\/|$)/.test(path), found = home || isAdm || Object.hasOwn(pages, path);
-  const title = home ? `${home.number} ${home.street}, ${home.area}` : isAdm ? 'Admin' : found ? pages[path] : 'Page not found';
+  const pages = { '/': '', '/homes': 'Homes for sale', '/sold': 'Sold', '/buying': 'How to buy', '/saved': 'Saved homes', '/contact': 'Contact' };
+  const home = list.find(h => path === '/homes/' + h.id || path === '/buy/' + h.id), isAdm = /^\/admin(\/|$)/.test(path), mine = /^\/purchase\/[\w-]+$/.test(path);
+  const found = home || isAdm || mine || Object.hasOwn(pages, path), hide = isAdm || mine || !found || path.startsWith('/buy/') || (home && isSample(home));
+  const title = home ? `${home.number} ${home.street}, ${home.city || home.area}` : isAdm ? 'Admin' : mine ? 'Your purchase' : found ? pages[path] : 'Page not found';
   const desc = home ? `${home.headline}. ${home.beds} bedrooms, ${home.baths} bathrooms.` : s.intro;
   const image = `${origin}/${(home || list.find(h => h.id === s.hero) || list[0])?.photos[0]?.src || 'brand/mark.svg'}`;
   const full = title ? `${title} | ${s.name}` : `${s.name}, houses for sale`;
   const head = `<base href="/"><title>${esc(full)}</title>
 <meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(origin + path)}">
-<meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(image)}">${isAdm || !found ? '<meta name="robots" content="noindex">' : ''}`;
+<meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(image)}">${hide ? '<meta name="robots" content="noindex">' : ''}`;
   const boot = JSON.stringify({ homes: list, settings: s }).replace(/</g, '\\u003c');
   return new Response(template.replace(/<!--head-->[\s\S]*?<!--\/head-->/, () => head).replace('<!--boot-->', () => `<script type="application/json" id="boot">${boot}</script>`),
     { status: found ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });

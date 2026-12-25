@@ -34,3 +34,13 @@ New enquiries appear in the admin. They are not emailed.
 3. Once the domain is connected, set `SITE_URL` to `https://delhomes.site`.
 
 Every push to `main` publishes the site and uses part of the free plan's monthly credits, so group changes together.
+
+## Purchases and payments
+
+- Visitors press **Purchase** on a house. The request arrives in the admin under **Purchases**. No money is taken on the website.
+- For each purchase the owner records the buyer, the agreed price and every payment. Paid and left are worked out from the payment lines.
+- Each purchase has a private link for the buyer. It shows the balance, and the bank details only if the owner switches them on for that buyer.
+- Buyers, payments and bank accounts are never included in public pages. Bank accounts are set under **Details**.
+- A house whose photos all come from `public/photos` counts as a sample: it is labelled, kept out of search engines and can't be purchased.
+- Sample house locations are in `scripts/places.mjs`. Example purchases are in `lib/samples.js`.
+- The API lives twice, in `server.js` and `netlify/functions/site.mjs`. Change both.

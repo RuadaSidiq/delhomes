@@ -4,7 +4,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanHome, cleanSettings, defaults } from './lib/validate.js';
+import { cleanHome, cleanSettings, defaults, isSample } from './lib/validate.js';
+import { buyerView, cleanAccounts, cleanPurchase, requestPurchase } from './lib/purchases.js';
+import { sampleAccounts, samplePurchases } from './lib/samples.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
@@ -30,7 +32,7 @@ const settings = () => ({ ...defaults, ...kvGet('settings') });
 
 if (!kvGet('seeded')) {
   JSON.parse(fs.readFileSync(path.join(PUBLIC, 'data/homes.json'), 'utf8')).forEach(putHome);
-  kvSet('seeded', true);
+  kvSet('seeded', true); kvSet('purchases', samplePurchases); kvSet('accounts', sampleAccounts);
 }
 
 /* ---------- the one admin account ---------- */
@@ -140,6 +142,28 @@ api.post('/enquiries', limit('enquiry', 6, 60), json, (req, res) => {
 api.get('/enquiries', admin, (req, res) => res.json(db.prepare('SELECT * FROM enquiries ORDER BY created DESC').all().map(r => ({ ...JSON.parse(r.body), id: r.id, created: r.created, handled: !!r.handled }))));
 api.patch('/enquiries/:id', admin, json, (req, res) => { db.prepare('UPDATE enquiries SET handled = ? WHERE id = ?').run(req.body?.handled ? 1 : 0, req.params.id); res.json({}); });
 api.delete('/enquiries/:id', admin, (req, res) => { db.prepare('DELETE FROM enquiries WHERE id = ?').run(req.params.id); res.json({}); });
+// Purchases and payment accounts. Everything here is private except one buyer's own page.
+const purchases = () => kvGet('purchases') || [], accounts = () => kvGet('accounts') || [];
+api.post('/purchases', limit('purchase', 6, 60), json, (req, res) => {
+  const b = req.body || {};
+  if (b.website) return res.json({}); // honeypot
+  const { purchase, error } = requestPurchase(b, allHomes().find(h => h.id === b.home), settings().currency);
+  if (error) return res.status(400).json({ error });
+  kvSet('purchases', [...purchases(), purchase]); res.json({ token: purchase.token });
+});
+api.get('/purchase/:token', (req, res) => {
+  const p = purchases().find(x => x.token === req.params.token);
+  p ? res.json(buyerView(p, accounts(), allHomes())) : res.status(404).json({ error: 'There is no purchase at this link.' });
+});
+api.get('/purchases', admin, (req, res) => res.json(purchases()));
+api.put('/purchases/:id', admin, json, (req, res) => {
+  const l = purchases(), i = l.findIndex(p => p.id === req.params.id), { purchase, error } = cleanPurchase({ ...req.body, id: req.params.id }, l[i]);
+  if (error) return res.status(400).json({ error });
+  i < 0 ? l.push(purchase) : l[i] = purchase; kvSet('purchases', l); res.json(purchase);
+});
+api.delete('/purchases/:id', admin, (req, res) => { kvSet('purchases', purchases().filter(p => p.id !== req.params.id)); res.json({}); });
+api.get('/accounts', admin, (req, res) => res.json(accounts()));
+api.put('/accounts', admin, json, (req, res) => { kvSet('accounts', cleanAccounts(req.body)); res.json(accounts()); });
 api.use((req, res) => res.status(404).json({ error: 'Not found' }));
 
 /* ---------- pages ---------- */
@@ -149,25 +173,25 @@ const origin = req => process.env.SITE_URL?.replace(/\/$/, '') || `${req.protoco
 
 app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /api\nSitemap: ${origin(req)}/sitemap.xml\n`));
 app.get('/sitemap.xml', (req, res) => {
-  const urls = ['/', '/homes', '/sold', '/contact', ...publicHomes().map(h => '/homes/' + h.id)];
+  const urls = ['/', '/homes', '/buying', '/sold', '/contact', ...publicHomes().filter(h => !isSample(h)).map(h => '/homes/' + h.id)];
   res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${esc(origin(req) + u)}</loc></url>`).join('')}</urlset>`);
 });
 app.use('/uploads', express.static(UPLOADS, { maxAge: '1y', immutable: true, index: false }));
 app.use('/data', (req, res) => res.sendStatus(404)); // the seed file includes drafts
 app.use(express.static(PUBLIC, { index: false, setHeaders: (res, f) => { if (/photos|fonts/.test(f)) res.set('Cache-Control', 'public, max-age=2592000'); } }));
 
-const pages = { '/': '', '/homes': 'Homes for sale', '/sold': 'Sold', '/saved': 'Saved homes', '/contact': 'Contact' };
+const pages = { '/': '', '/homes': 'Homes for sale', '/sold': 'Sold', '/buying': 'How to buy', '/saved': 'Saved homes', '/contact': 'Contact' };
 app.get('/{*path}', (req, res) => {
   const s = settings(), homes = publicHomes(), url = req.path.replace(/(.)\/$/, '$1');
-  const home = homes.find(h => url === '/homes/' + h.id), isAdm = /^\/admin(\/|$)/.test(url);
-  const found = home || isAdm || url in pages;
-  const title = home ? `${home.number} ${home.street}, ${home.area}` : isAdm ? 'Admin' : found ? pages[url] : 'Page not found';
+  const home = homes.find(h => url === '/homes/' + h.id || url === '/buy/' + h.id), isAdm = /^\/admin(\/|$)/.test(url), mine = /^\/purchase\/[\w-]+$/.test(url);
+  const found = home || isAdm || mine || Object.hasOwn(pages, url), hide = isAdm || mine || !found || url.startsWith('/buy/') || (home && isSample(home));
+  const title = home ? `${home.number} ${home.street}, ${home.city || home.area}` : isAdm ? 'Admin' : mine ? 'Your purchase' : found ? pages[url] : 'Page not found';
   const desc = home ? `${home.headline}. ${home.beds} bedrooms, ${home.baths} bathrooms.` : s.intro;
   const image = `${origin(req)}/${(home || homes.find(h => h.id === s.hero) || homes[0])?.photos[0]?.src || 'brand/mark.svg'}`;
   const full = title ? `${title} | ${s.name}` : `${s.name}, houses for sale`;
   const head = `<base href="/"><title>${esc(full)}</title>
 <meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(origin(req) + url)}">
-<meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(image)}">${isAdm || !found ? '<meta name="robots" content="noindex">' : ''}`;
+<meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(image)}">${hide ? '<meta name="robots" content="noindex">' : ''}`;
   const boot = JSON.stringify({ homes, settings: s }).replace(/</g, '\\u003c');
   res.status(found ? 200 : 404).set('Cache-Control', 'no-cache').type('html').send(
     template.replace(/<!--head-->[\s\S]*?<!--\/head-->/, () => head).replace('<!--boot-->', () => `<script type="application/json" id="boot">${boot}</script>`));
