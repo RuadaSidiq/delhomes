@@ -1,11 +1,12 @@
-// Downloads the placeholder photos and writes public/data/homes.json
-import { H, alt } from './seed-source.mjs';
+// Downloads the photos and writes public/data/homes.json
+import { H, alt as ALT } from './seed-source.mjs';
 import { relocate, slug as placeSlug } from './places.mjs';
-import { MORE } from './more-homes.mjs';
+import { MORE, ROOMS } from './more-homes.mjs';
 import { TEXT } from './texts.mjs';
 import { autoFacts, autoPlace } from '../public/js/describe.js';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
+const alt = { ...ALT, ...ROOMS };
 const dir = new URL('../', import.meta.url).pathname;
 const idx = Object.fromEntries(fs.readFileSync(dir + 'scripts/photo-index.txt', 'utf8').trim().split('\n').map(l => { const [i, f] = l.split(' '); return [i, f.replace('.jpg', '')]; }));
 const url = (k, w) => k[0] === 'p'
