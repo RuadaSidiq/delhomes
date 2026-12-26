@@ -3,4 +3,5 @@ storage
 .env
 dist
 .netlify
-netlify/content.gen.mjs
+.vercel
+.env*

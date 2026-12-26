@@ -22,9 +22,9 @@ const server = {
   async start() {
     const b = JSON.parse(bootEl.textContent);
     state.homes = b.homes; state.settings = b.settings;
-    this.ready = call('GET', '/me').then(async m => { state.admin = m.admin; if (m.admin) state.homes = await call('GET', '/homes'); }).catch(() => {});
+    this.ready = call('GET', '/me').then(async m => { state.admin = m.admin; if (m.admin) [state.homes, state.settings] = await Promise.all([call('GET', '/homes'), call('GET', '/settings')]); }).catch(() => {});
   },
-  async login(password) { await call('POST', '/login', { password }); state.admin = true; state.homes = await call('GET', '/homes'); },
+  async login(password) { await call('POST', '/login', { password }); state.admin = true; [state.homes, state.settings] = await Promise.all([call('GET', '/homes'), call('GET', '/settings')]); },
   async logout() { await call('POST', '/logout'); state.admin = false; state.homes = await call('GET', '/homes'); },
   password: (current, next) => call('POST', '/password', { current, next }),
   putHome: (h, isNew) => call('PUT', `/homes/${h.id}${isNew ? '?new=1' : ''}`, h),

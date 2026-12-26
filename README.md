@@ -26,14 +26,16 @@ Phone, email, address and hours (Admin, Details); the four viewing answers in `p
 
 New enquiries appear in the admin. They are not emailed.
 
-## Hosting on Netlify
-`netlify/functions/site.mjs` is a second version of `server.js` for Netlify. Change both when you change the API or page tags. Listings, enquiries, settings and uploaded photos live in Netlify Blobs, which new deploys do not erase; deleting the Netlify project does.
+## Hosting on Vercel
 
-1. In Netlify, import this GitHub repository. `netlify.toml` fills in the build settings.
-2. Add the environment variable `ADMIN_PASSWORD` before the first deploy. It works until the password is changed under Details.
-3. Once the domain is connected, set `SITE_URL` to `https://delhomes.site`.
+`lib/site.mjs` is a second version of `server.js` for Vercel, started by `api/index.mjs`. Change both when you change the API or page tags. Listings, enquiries, settings, purchases and uploaded photos live in a private Vercel Blob store, so a new deployment never erases them.
 
-Every push to `main` publishes the site and uses part of the free plan's monthly credits, so group changes together.
+1. In Vercel, import this GitHub repository. `vercel.json` fills in the build settings.
+2. Under Storage, create a **private** Blob store and connect it to the project.
+3. Set `ADMIN_PASSWORD` for the first sign-in. After it is changed in the admin, the new password is used.
+4. Set `SITE_URL` to the full address, and add the domain under Settings, Domains.
+
+Visitors get pages up to a few minutes old, which keeps storage use low. The admin always reads the newest data.
 
 ## Purchases and payments
 
@@ -48,7 +50,7 @@ Every push to `main` publishes the site and uses part of the free plan's monthly
 - Buyers, payments and bank accounts are never included in public pages. Bank accounts are set under **Details**.
 - A house whose photos all come from `public/photos` counts as a starting house: it is kept out of search engines and purchase requests stay closed until the owner adds a photo.
 - Sample house locations are in `scripts/places.mjs`. Example purchases are in `lib/samples.js`.
-- The API lives twice, in `server.js` and `netlify/functions/site.mjs`. Change both.
+- The API lives twice, in `server.js` and `lib/site.mjs`. Change both.
 
 ## Descriptions
 

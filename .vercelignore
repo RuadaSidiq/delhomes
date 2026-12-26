@@ -1,0 +1,7 @@
+.git
+storage
+dist
+netlify
+CLAUDE.md
+.env*
+node_modules
