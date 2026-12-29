@@ -9,7 +9,7 @@ export const CURRENCIES = ['USD', 'GBP', 'EUR', 'AUD', 'CAD', 'NZD', 'CHF', 'NOK
 const RATE = { USD: 1, GBP: 1.3, EUR: 1.1, AUD: .66, CAD: .72, NZD: .6, CHF: 1.2, NOK: .095, SEK: .1, DKK: .15, AED: .27, ZAR: .055, NGN: .00065, GHS: .08, KES: .0077, INR: .0115, SGD: .76, JPY: .0066 };
 export const rough = (n, cur) => n * (RATE[cur || state.settings.currency] || 1);
 export const isSample = h => h.photos.length > 0 && h.photos.every(p => p.src.startsWith('photos/'));
-export const place = h => [h.area, h.city, h.region !== h.city && h.region, h.country].filter(Boolean).join(', ');
+export const place = h => [h.area !== h.city && h.area, h.city, h.region !== h.city && h.region, h.country].filter(Boolean).join(', ');
 export const town = h => [h.city || h.area, h.country].filter(Boolean).join(', ');
 export const STAGE = { request: 'New request', agreed: 'Price agreed', paying: 'Paying in stages', paid: 'Paid in full', done: 'Completed', cancelled: 'Cancelled' };
 export const sums = p => { const paid = Math.round(p.payments.reduce((t, x) => t + (+x.amount || 0), 0) * 100) / 100; return { paid, left: Math.max(0, Math.round((p.price - paid) * 100) / 100), pct: p.price ? Math.min(100, Math.floor(paid / p.price * 100)) : 0 }; };
